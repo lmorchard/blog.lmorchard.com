@@ -19,6 +19,26 @@ const liveReloadScript = `
     console.log('[live-reload] Change detected, reloading...');
     location.reload();
   });
+
+  // Inject floating dev edit badge on post pages
+  window.addEventListener('DOMContentLoaded', function() {
+    const mdLink = document.querySelector('link[type="text/markdown"]');
+    if (!mdLink) return;
+    const mdHref = mdLink.getAttribute('href');
+    if (!mdHref) return;
+
+    const editorUrl = '/__editor/?path=' + encodeURIComponent(mdHref);
+
+    if (new URLSearchParams(window.location.search).has('edit')) {
+      window.location.href = editorUrl;
+      return;
+    }
+
+    const badge = document.createElement('div');
+    badge.id = 'easy-blog-oven-devbar';
+    badge.innerHTML = '<a href="' + editorUrl + '" style="display:inline-flex;align-items:center;gap:6px;position:fixed;bottom:1.25rem;right:1.25rem;z-index:9999;background:var(--theme-highlighted-bg-color, #181825);color:var(--theme-text-color, #cdd6f4);border:1px solid var(--theme-border-color, #45475a);padding:0.4rem 0.85rem;border-radius:999px;font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:600;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,0.3);transition:transform 0.15s ease;" onmouseover="this.style.transform=\'scale(1.05)\'" onmouseout="this.style.transform=\'scale(1)\'"><span style="color:#22c55e;">●</span> <span>✏️ Edit Post</span></a>';
+    document.body.appendChild(badge);
+  });
 })();
 </script>
 `

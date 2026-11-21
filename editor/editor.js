@@ -1,0 +1,1380 @@
+import { LitElement, html } from 'lit';
+import { Editor, Node, mergeAttributes } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import Link from '@tiptap/extension-link';
+import { Markdown } from 'tiptap-markdown';
+import yaml from 'js-yaml';
+
+// --- Custom TipTap Extensions for Blog Conventional Patterns ---
+
+// 1. Fold Block (<!--more-->)
+export const FoldBlock = Node.create({
+  name: 'foldBlock',
+  group: 'block',
+  atom: true,
+
+  parseHTML() {
+    return [
+      {
+        tag: 'div[data-block-type="fold"]',
+      },
+      {
+        tag: 'hr[data-block-type="fold"]',
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'div',
+      mergeAttributes(HTMLAttributes, { 'data-block-type': 'fold', class: 'fold-widget' }),
+      ['span', { class: 'fold-badge' }, '— Homepage / Excerpt Fold (<!--more-->) —'],
+    ];
+  },
+
+  addStorage() {
+    return {
+      markdown: {
+        parser: {
+          match: node => node.type === 'html' && node.value.trim() === '<!--more-->',
+          apply: (state, node, type) => {
+            state.addNode(type);
+          },
+        },
+        serializer: {
+          match: node => node.type.name === this.name,
+          apply: (state, node) => {
+            state.write('<!--more-->\n\n');
+          },
+        },
+      },
+    };
+  },
+});
+
+// 2. Code Figure Block (<figure class="code-block">)
+export const CodeFigureBlock = Node.create({
+  name: 'codeFigure',
+  group: 'block',
+  atom: true,
+
+  addAttributes() {
+    return {
+      caption: { default: '' },
+      lang: { default: 'text' },
+      code: { default: '' },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: 'figure.code-block',
+        getAttrs: el => {
+          if (typeof el === 'string') return false;
+          const caption = el.querySelector('figcaption')?.textContent || '';
+          const codeEl = el.querySelector('code');
+          const preEl = el.querySelector('pre');
+          const langMatch = codeEl?.className?.match(/language-(\w+)/);
+          const lang = langMatch ? langMatch[1] : 'text';
+          const code = (codeEl || preEl)?.textContent || '';
+          return { caption, lang, code };
+        },
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'figure',
+      { class: 'code-block' },
+      ['figcaption', {}, HTMLAttributes.caption || ''],
+      [
+        'pre',
+        {},
+        [
+          'code',
+          { class: HTMLAttributes.lang ? `language-${HTMLAttributes.lang}` : '' },
+          HTMLAttributes.code || '',
+        ],
+      ],
+    ];
+  },
+
+  addNodeView() {
+    return ({ node, getPos, editor }) => {
+      const container = document.createElement('div');
+      container.className = 'code-figure-widget';
+
+      const header = document.createElement('div');
+      header.className = 'code-figure-header';
+
+      const label = document.createElement('span');
+      label.textContent = 'Code Figure:';
+      label.style.fontWeight = 'bold';
+
+      const captionInput = document.createElement('input');
+      captionInput.type = 'text';
+      captionInput.placeholder = 'Filename / Caption (optional)';
+      captionInput.value = node.attrs.caption || '';
+
+      const langSelect = document.createElement('select');
+      const langs = ['text', 'go', 'javascript', 'html', 'css', 'python', 'bash', 'json', 'yaml', 'markdown'];
+      langs.forEach(l => {
+        const opt = document.createElement('option');
+        opt.value = l;
+        opt.textContent = l;
+        if (l === (node.attrs.lang || 'text')) opt.selected = true;
+        langSelect.appendChild(opt);
+      });
+
+      header.appendChild(label);
+      header.appendChild(captionInput);
+      header.appendChild(langSelect);
+
+      const body = document.createElement('div');
+      body.className = 'code-figure-body';
+      const textarea = document.createElement('textarea');
+      textarea.value = node.attrs.code || '';
+      textarea.placeholder = 'Enter code here...';
+      body.appendChild(textarea);
+
+      container.appendChild(header);
+      container.appendChild(body);
+
+      const updateAttrs = () => {
+        if (typeof getPos === 'function') {
+          editor.commands.command(({ tr }) => {
+            tr.setNodeMarkup(getPos(), undefined, {
+              caption: captionInput.value,
+              lang: langSelect.value,
+              code: textarea.value,
+            });
+            return true;
+          });
+        }
+      };
+
+      captionInput.addEventListener('input', updateAttrs);
+      langSelect.addEventListener('change', updateAttrs);
+      textarea.addEventListener('input', updateAttrs);
+
+      return {
+        dom: container,
+        update: updatedNode => {
+          if (updatedNode.type.name !== 'codeFigure') return false;
+          captionInput.value = updatedNode.attrs.caption || '';
+          langSelect.value = updatedNode.attrs.lang || 'text';
+          textarea.value = updatedNode.attrs.code || '';
+          return true;
+        },
+      };
+    };
+  },
+
+  addStorage() {
+    return {
+      markdown: {
+        parser: {
+          match: node => {
+            if (node.type !== 'html') return false;
+            return node.value.includes('class="code-block"') || node.value.includes('<figure');
+          },
+          apply: (state, node, type) => {
+            const doc = new DOMParser().parseFromString(node.value, 'text/html');
+            const figure = doc.querySelector('figure.code-block') || doc.querySelector('figure');
+            if (figure) {
+              const caption = figure.querySelector('figcaption')?.textContent || '';
+              const codeEl = figure.querySelector('code');
+              const preEl = figure.querySelector('pre');
+              const langMatch = codeEl?.className?.match(/language-(\w+)/);
+              const lang = langMatch ? langMatch[1] : 'text';
+              const code = (codeEl || preEl)?.textContent || '';
+              state.addNode(type, { caption, lang, code });
+            }
+          },
+        },
+        serializer: {
+          match: node => node.type.name === this.name,
+          apply: (state, node) => {
+            const caption = node.attrs.caption ? `  <figcaption>${node.attrs.caption}</figcaption>\n` : '';
+            const langClass = node.attrs.lang ? ` class="language-${node.attrs.lang}"` : '';
+            const htmlStr = `<figure class="code-block">\n${caption}  <pre><code${langClass}>${node.attrs.code}</code></pre>\n</figure>\n\n`;
+            state.write(htmlStr);
+          },
+        },
+      },
+    };
+  },
+});
+
+// 3. Image Figure Block (<figure> or <figure class="wide"> with <img> and <figcaption>)
+export const ImageFigureBlock = Node.create({
+  name: 'imageFigure',
+  group: 'block',
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      src: { default: '' },
+      alt: { default: '' },
+      caption: { default: '' },
+      wide: { default: false },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: 'figure',
+        getAttrs: el => {
+          if (typeof el === 'string') return false;
+          if (el.classList.contains('code-block')) return false;
+          const img = el.querySelector('img');
+          if (!img) return false;
+
+          const src = img.getAttribute('src') || '';
+          const alt = img.getAttribute('alt') || '';
+          const caption = el.querySelector('figcaption')?.innerHTML || '';
+          const wide = el.classList.contains('wide');
+          return { src, alt, caption, wide };
+        },
+      },
+      {
+        tag: 'img',
+        getAttrs: el => {
+          if (typeof el === 'string') return false;
+          const src = el.getAttribute('src') || '';
+          const alt = el.getAttribute('alt') || '';
+          return { src, alt, caption: '', wide: false };
+        },
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const classes = ['image-figure'];
+    if (HTMLAttributes.wide) classes.push('wide');
+    const figureAttrs = { class: classes.join(' ') };
+    const imgAttrs = {
+      src: HTMLAttributes.src || '',
+      alt: HTMLAttributes.alt || '',
+    };
+    if (HTMLAttributes.caption) {
+      return [
+        'figure',
+        figureAttrs,
+        ['img', imgAttrs],
+        ['figcaption', {}, HTMLAttributes.caption],
+      ];
+    }
+    return ['figure', figureAttrs, ['img', imgAttrs]];
+  },
+
+  addNodeView() {
+    return ({ node, getPos, editor }) => {
+      const figure = document.createElement('figure');
+      figure.className = `image-figure-widget ${node.attrs.wide ? 'wide' : ''}`;
+
+      // Pinned toolbar (only visible when .is-active)
+      const toolbar = document.createElement('div');
+      toolbar.className = 'figure-toolbar';
+
+      const moveUpBtn = document.createElement('button');
+      moveUpBtn.className = 'figure-tool-btn';
+      moveUpBtn.textContent = '↑';
+      moveUpBtn.title = 'Move image up past previous block';
+      moveUpBtn.type = 'button';
+
+      const moveDownBtn = document.createElement('button');
+      moveDownBtn.className = 'figure-tool-btn';
+      moveDownBtn.textContent = '↓';
+      moveDownBtn.title = 'Move image down past next block';
+      moveDownBtn.type = 'button';
+
+      const wideLabel = document.createElement('label');
+      wideLabel.className = 'figure-toolbar-item';
+      const wideCheck = document.createElement('input');
+      wideCheck.type = 'checkbox';
+      wideCheck.checked = !!node.attrs.wide;
+      wideLabel.appendChild(wideCheck);
+      wideLabel.appendChild(document.createTextNode(' Wide'));
+
+      const altWrap = document.createElement('div');
+      altWrap.className = 'figure-toolbar-item';
+      const altInput = document.createElement('input');
+      altInput.type = 'text';
+      altInput.className = 'figure-alt-input';
+      altInput.placeholder = 'Alt description...';
+      altInput.value = node.attrs.alt || '';
+      altWrap.appendChild(altInput);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'figure-del-btn';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Delete image figure';
+      delBtn.type = 'button';
+
+      toolbar.appendChild(moveUpBtn);
+      toolbar.appendChild(moveDownBtn);
+      toolbar.appendChild(wideLabel);
+      toolbar.appendChild(altWrap);
+      toolbar.appendChild(delBtn);
+
+      // Image
+      const img = document.createElement('img');
+      img.alt = node.attrs.alt || '';
+
+      const resolveDisplaySrc = rawSrc => {
+        if (!rawSrc) return '';
+        if (rawSrc.startsWith('http://') || rawSrc.startsWith('https://') || rawSrc.startsWith('data:')) {
+          return rawSrc;
+        }
+        const filename = rawSrc.replace(/^\.\//, '');
+        const editorEl = document.querySelector('blog-editor');
+        const postPath = editorEl?.selectedPath || '';
+        if (postPath) {
+          return `/__api/asset?path=${encodeURIComponent(postPath)}&name=${encodeURIComponent(filename)}`;
+        }
+        return rawSrc;
+      };
+
+      img.src = resolveDisplaySrc(node.attrs.src);
+
+      // Figcaption (inline editable)
+      const figcaption = document.createElement('figcaption');
+      figcaption.className = 'figure-caption';
+      figcaption.contentEditable = 'true';
+      figcaption.setAttribute('data-placeholder', 'Click to add caption...');
+      figcaption.innerHTML = node.attrs.caption || '';
+
+      figure.appendChild(toolbar);
+      figure.appendChild(img);
+      figure.appendChild(figcaption);
+
+      // Active state on click
+      const setActive = active => {
+        figure.classList.toggle('is-active', active);
+      };
+
+      figure.addEventListener('click', e => {
+        e.stopPropagation();
+        setActive(true);
+      });
+
+      document.addEventListener('click', e => {
+        if (!figure.contains(e.target)) {
+          setActive(false);
+        }
+      });
+
+      const updateAttrs = () => {
+        if (typeof getPos === 'function') {
+          editor.commands.command(({ tr }) => {
+            tr.setNodeMarkup(getPos(), undefined, {
+              src: node.attrs.src,
+              alt: altInput.value,
+              caption: figcaption.innerHTML === '<br>' ? '' : figcaption.innerHTML.trim(),
+              wide: wideCheck.checked,
+            });
+            return true;
+          });
+        }
+      };
+
+      wideCheck.addEventListener('change', () => {
+        figure.classList.toggle('wide', wideCheck.checked);
+        updateAttrs();
+      });
+
+      altInput.addEventListener('input', () => {
+        img.alt = altInput.value;
+        updateAttrs();
+      });
+
+      figcaption.addEventListener('input', updateAttrs);
+
+      moveUpBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (typeof getPos === 'function') {
+          const pos = getPos();
+          const $pos = editor.state.doc.resolve(pos);
+          if ($pos.nodeBefore) {
+            const beforePos = pos - $pos.nodeBefore.nodeSize;
+            const targetNode = editor.state.doc.nodeAt(pos);
+            editor.commands.command(({ tr }) => {
+              tr.delete(pos, pos + targetNode.nodeSize);
+              tr.insert(beforePos, targetNode);
+              return true;
+            });
+            setTimeout(() => {
+              figure.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 30);
+          }
+        }
+      });
+
+      moveDownBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (typeof getPos === 'function') {
+          const pos = getPos();
+          const targetNode = editor.state.doc.nodeAt(pos);
+          const nextPos = pos + targetNode.nodeSize;
+          const $next = editor.state.doc.resolve(nextPos);
+          if ($next.nodeAfter) {
+            editor.commands.command(({ tr }) => {
+              tr.delete(pos, pos + targetNode.nodeSize);
+              tr.insert(pos + $next.nodeAfter.nodeSize, targetNode);
+              return true;
+            });
+            setTimeout(() => {
+              figure.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 30);
+          }
+        }
+      });
+
+      delBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (typeof getPos === 'function') {
+          editor.commands.command(({ tr }) => {
+            tr.delete(getPos(), getPos() + 1);
+            return true;
+          });
+        }
+      });
+
+      return {
+        dom: figure,
+        update: updatedNode => {
+          if (updatedNode.type.name !== 'imageFigure') return false;
+          altInput.value = updatedNode.attrs.alt || '';
+          if (document.activeElement !== figcaption) {
+            figcaption.innerHTML = updatedNode.attrs.caption || '';
+          }
+          wideCheck.checked = !!updatedNode.attrs.wide;
+          figure.classList.toggle('wide', wideCheck.checked);
+          img.src = resolveDisplaySrc(updatedNode.attrs.src);
+          img.alt = updatedNode.attrs.alt || '';
+          return true;
+        },
+      };
+    };
+  },
+
+  addStorage() {
+    return {
+      markdown: {
+        parser: {
+          match: node => {
+            if (node.type === 'image') return true;
+            if (node.type === 'html' || node.type === 'html_block') {
+              return node.value.includes('<img') && node.value.includes('<figure');
+            }
+            return false;
+          },
+          apply: (state, node, type) => {
+            if (node.type === 'image') {
+              state.addNode(type, {
+                src: node.url || '',
+                alt: node.alt || '',
+                caption: '',
+                wide: false,
+              });
+              return;
+            }
+            const doc = new DOMParser().parseFromString(node.value, 'text/html');
+            const fig = doc.querySelector('figure');
+            const img = fig?.querySelector('img') || doc.querySelector('img');
+            if (img) {
+              const src = img.getAttribute('src') || '';
+              const alt = img.getAttribute('alt') || '';
+              const caption = fig?.querySelector('figcaption')?.innerHTML || '';
+              const wide = fig?.classList.contains('wide') || false;
+              state.addNode(type, { src, alt, caption, wide });
+            }
+          },
+        },
+        serializer: {
+          match: node => node.type.name === this.name,
+          apply: (state, node) => {
+            const wideClass = node.attrs.wide ? ' class="wide"' : '';
+            const caption = node.attrs.caption ? `\n<figcaption>${node.attrs.caption}</figcaption>\n` : '\n';
+            const htmlStr = `<figure${wideClass}>\n\n![${node.attrs.alt || ''}](${node.attrs.src})${caption}</figure>\n\n`;
+            state.write(htmlStr);
+          },
+        },
+      },
+    };
+  },
+});
+
+// 4. Raw HTML Block (preserves <nav>, embeds, and unhandled HTML)
+export const RawHtmlBlock = Node.create({
+  name: 'rawHtml',
+  group: 'block',
+  atom: true,
+
+  addAttributes() {
+    return {
+      html: { default: '' },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: 'div[data-raw-html]',
+        getAttrs: el => ({ html: el.getAttribute('data-raw-html') }),
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', { 'data-raw-html': HTMLAttributes.html, class: 'raw-html-widget' }, HTMLAttributes.html];
+  },
+
+  addNodeView() {
+    return ({ node }) => {
+      const el = document.createElement('div');
+      el.className = 'raw-html-rendered-block';
+      el.innerHTML = node.attrs.html || '';
+      return { dom: el };
+    };
+  },
+
+  addStorage() {
+    return {
+      markdown: {
+        parser: {
+          match: node => {
+            if (node.type !== 'html' && node.type !== 'html_block') return false;
+            const val = node.value.trim();
+            if (val === '<!--more-->') return false;
+            if (val.includes('code-block')) return false;
+            if (val.includes('<img') && val.includes('<figure')) return false;
+            return true;
+          },
+          apply: (state, node, type) => {
+            state.addNode(type, { html: node.value });
+          },
+        },
+        serializer: {
+          match: node => node.type.name === this.name,
+          apply: (state, node) => {
+            state.write(node.attrs.html.trim() + '\n\n');
+          },
+        },
+      },
+    };
+  },
+});
+
+// --- Main Blog Editor Lit Component ---
+
+export class BlogEditor extends LitElement {
+  static properties = {
+    posts: { type: Array },
+    selectedPath: { type: String },
+    liveUrl: { type: String },
+    frontmatter: { type: Object },
+    status: { type: String },
+    isDirty: { type: Boolean },
+    loading: { type: Boolean },
+    errorMessage: { type: String },
+    mode: { type: String }, // 'visual' | 'markdown'
+    rawMarkdownContent: { type: String },
+    isEditingLink: { type: Boolean },
+    linkUrl: { type: String },
+  };
+
+  createRenderRoot() {
+    return this; // Light DOM for full blog CSS styling
+  }
+
+  constructor() {
+    super();
+    this.posts = [];
+    this.selectedPath = '';
+    this.liveUrl = '';
+    this.frontmatter = {
+      title: '',
+      date: '',
+      tags: [],
+      draft: true,
+      type: 'entry',
+    };
+    this.status = 'Initializing...';
+    this.isDirty = false;
+    this.loading = false;
+    this.errorMessage = '';
+    this.editor = null;
+    this.mode = 'visual';
+    this.rawMarkdownContent = '';
+    this.isEditingLink = false;
+    this.linkUrl = '';
+  }
+
+  async firstUpdated() {
+    try {
+      this.initEditor();
+    } catch (err) {
+      console.error('Editor init failed:', err);
+      this.errorMessage = `Editor Init Error: ${err.message}`;
+    }
+
+    try {
+      await this.fetchPosts();
+    } catch (err) {
+      console.error('Fetch posts failed:', err);
+      this.errorMessage = `Fetch Error: ${err.message}`;
+    }
+
+    window.addEventListener('keydown', e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault();
+        this.savePost();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        this.openLinkEdit();
+      }
+    });
+
+    // Capture-phase link click interceptor on document to strictly prevent browser navigation
+    document.addEventListener(
+      'click',
+      e => {
+        const link = e.target.closest('a');
+        if (link && !link.closest('.editor-header') && link.target !== '_blank') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      },
+      true
+    );
+
+    window.addEventListener('beforeunload', e => {
+      if (this.isDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    window.addEventListener('scroll', () => this.updateBubbleMenu(), { passive: true });
+    window.addEventListener('resize', () => this.updateBubbleMenu(), { passive: true });
+    window.addEventListener('mousedown', e => {
+      const bubble = this.querySelector('#bubble-menu');
+      const target = this.querySelector('#editor-target');
+      if (bubble && !bubble.contains(e.target) && target && !target.contains(e.target)) {
+        this.isEditingLink = false;
+        bubble.style.display = 'none';
+      }
+    });
+  }
+
+  updated() {
+    this.updateBubbleMenu();
+  }
+
+  initEditor() {
+    const container = this.querySelector('#editor-target');
+    if (!container) return;
+
+    this.editor = new Editor({
+      element: container,
+      editorProps: {
+        attributes: {
+          class: 'content content-grid post post-type-entry',
+        },
+        handleDOMEvents: {
+          click: (view, event) => {
+            const link = event.target.closest('a');
+            if (link) {
+              event.preventDefault();
+              event.stopPropagation();
+
+              const pos = view.posAtDOM(link, 0);
+              this.editor.chain().focus().setTextSelection(pos).extendMarkRange('link').run();
+              this.linkUrl = link.getAttribute('href') || '';
+              this.isEditingLink = false;
+              this.requestUpdate();
+              setTimeout(() => {
+                this.updateBubbleMenu();
+              }, 20);
+              return true;
+            }
+            return false;
+          },
+        },
+      },
+      extensions: [
+        StarterKit.configure({
+          heading: { levels: [1, 2, 3, 4] },
+        }),
+        Link.configure({
+          openOnClick: false,
+          enableClickSelection: true,
+          HTMLAttributes: {
+            class: 'post-link',
+            onclick: 'return false;',
+          },
+        }),
+        Markdown.configure({
+          html: true,
+          transformPastedText: true,
+          transformCopiedText: true,
+        }),
+        FoldBlock,
+        CodeFigureBlock,
+        ImageFigureBlock,
+        RawHtmlBlock,
+      ],
+      content: '',
+      onUpdate: () => {
+        this.isDirty = true;
+        this.status = 'Unsaved changes';
+        this.requestUpdate();
+      },
+      onSelectionUpdate: () => {
+        if (this.editor.isActive('link')) {
+          this.linkUrl = this.editor.getAttributes('link').href || '';
+        }
+        this.requestUpdate();
+        setTimeout(() => this.updateBubbleMenu(), 10);
+      },
+    });
+
+    // Also trigger bubble update on mouseup and keyup within the editor
+    container.addEventListener('mouseup', () => {
+      setTimeout(() => this.updateBubbleMenu(), 20);
+    });
+    container.addEventListener('keyup', () => {
+      setTimeout(() => this.updateBubbleMenu(), 20);
+    });
+
+    // Drag-and-drop image upload
+    window.addEventListener('dragover', e => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+        const canvas = this.querySelector('.editor-canvas');
+        if (canvas) canvas.classList.add('dragover');
+      }
+    });
+
+    window.addEventListener('dragleave', e => {
+      if (!e.relatedTarget || e.relatedTarget === document.documentElement) {
+        const canvas = this.querySelector('.editor-canvas');
+        if (canvas) canvas.classList.remove('dragover');
+      }
+    });
+
+    window.addEventListener('drop', async e => {
+      const canvas = this.querySelector('.editor-canvas');
+      if (canvas) canvas.classList.remove('dragover');
+
+      const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        e.preventDefault();
+        for (const file of files) {
+          await this.uploadAndInsertImage(file);
+        }
+      }
+    });
+
+    this.status = 'Ready';
+  }
+
+  async uploadAndInsertImage(file) {
+    if (!this.selectedPath) {
+      alert('Please select or load a post before uploading images.');
+      return;
+    }
+
+    this.status = `Uploading ${file.name}...`;
+    this.errorMessage = '';
+    try {
+      const formData = new FormData();
+      formData.append('path', this.selectedPath);
+      formData.append('file', file);
+
+      const res = await fetch('/__api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}: Upload failed`);
+      const result = await res.json();
+
+      const defaultAlt = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+
+      if (this.editor) {
+        this.editor
+          .chain()
+          .focus()
+          .insertContent({
+            type: 'imageFigure',
+            attrs: {
+              src: result.src,
+              alt: defaultAlt,
+              caption: '',
+              wide: false,
+            },
+          })
+          .run();
+      }
+
+      this.isDirty = true;
+      this.status = `Uploaded ${result.filename} (${result.bytes} bytes)`;
+    } catch (err) {
+      console.error('Image upload failed:', err);
+      this.errorMessage = `Upload Error: ${err.message}`;
+      this.status = 'Upload failed';
+    }
+  }
+
+  updateBubbleMenu() {
+    const bubble = this.querySelector('#bubble-menu');
+    if (!bubble || !this.editor || this.mode !== 'visual') return;
+
+    const { from, to, empty } = this.editor.state.selection;
+    const isLink = this.editor.isActive('link');
+
+    // Show menu if text is selected, or currently editing a link, or caret is on a link
+    const shouldShow = !empty || isLink || this.isEditingLink;
+
+    if (!shouldShow) {
+      bubble.style.display = 'none';
+      return;
+    }
+
+    // Determine target bounding rectangle from selection
+    let rect = null;
+    const domSel = window.getSelection();
+    if (domSel && domSel.rangeCount > 0 && !domSel.getRangeAt(0).collapsed) {
+      rect = domSel.getRangeAt(0).getBoundingClientRect();
+    }
+
+    if (!rect || (rect.width === 0 && rect.height === 0)) {
+      try {
+        const coords = this.editor.view.coordsAtPos(from);
+        rect = new DOMRect(coords.left, coords.top, 1, coords.bottom - coords.top);
+      } catch (e) {
+        // Fallback
+      }
+    }
+
+    if (!rect || (!rect.top && !rect.bottom)) {
+      bubble.style.display = 'none';
+      return;
+    }
+
+    bubble.style.display = 'flex';
+    const bubbleWidth = bubble.offsetWidth || 260;
+    const bubbleHeight = bubble.offsetHeight || 38;
+
+    // Center horizontally on the selection, clamp to window margins
+    let left = rect.left + rect.width / 2 - bubbleWidth / 2;
+    left = Math.max(16, Math.min(left, window.innerWidth - bubbleWidth - 16));
+
+    // Place 10px above selection; flip below if too close to sticky header
+    let top = rect.top - bubbleHeight - 10;
+    if (top < 70) {
+      top = rect.bottom + 10;
+    }
+
+    bubble.style.left = `${Math.round(left)}px`;
+    bubble.style.top = `${Math.round(top)}px`;
+  }
+
+  async fetchPosts() {
+    this.status = 'Loading posts index...';
+    const res = await fetch('/__api/posts');
+    if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load posts`);
+    const data = await res.json();
+    this.posts = Array.isArray(data) ? data : [];
+    console.log(`Loaded ${this.posts.length} posts.`);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const queryPath = urlParams.get('path') || urlParams.get('post');
+    if (queryPath) {
+      this.selectedPath = queryPath;
+      await this.loadPost(queryPath);
+    } else if (this.posts.length > 0) {
+      this.selectedPath = this.posts[0].path;
+      await this.loadPost(this.selectedPath);
+    } else {
+      this.status = 'No posts found';
+    }
+  }
+
+  async loadPost(path) {
+    if (!path) return;
+    this.loading = true;
+    this.status = `Loading...`;
+    this.errorMessage = '';
+
+    try {
+      const res = await fetch(`/__api/post?path=${encodeURIComponent(path)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} when reading post`);
+      const data = await res.json();
+
+      this.rawMarkdownContent = data.content || '';
+      this.parseAndSetContent(data.content);
+      this.selectedPath = data.path || path;
+      this.liveUrl = data.url || '';
+      this.isDirty = false;
+      this.status = 'Loaded';
+    } catch (err) {
+      console.error('Load post failed:', err);
+      this.errorMessage = `Load Failed: ${err.message}`;
+      this.status = 'Error';
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  getEffectiveLiveUrl() {
+    if (this.liveUrl) return this.liveUrl;
+    const p = this.posts.find(item => item.path === this.selectedPath);
+    if (p && p.url) return p.url;
+
+    let clean = (this.selectedPath || '')
+      .replace(/^content\/posts\//, '')
+      .replace(/\/index\.md$/, '')
+      .replace(/\.md$/, '')
+      .replace(/^archives\//, '');
+
+    const m = clean.match(/^(\d{4})\/(\d{4})-(\d{2})-(\d{2})-(.*)$/);
+    if (m) {
+      return `/${m[1]}/${m[3]}/${m[4]}/${m[5]}/`;
+    }
+    const m2 = clean.match(/^(\d{4})-(\d{2})-(\d{2})-(.*)$/);
+    if (m2) {
+      return `/${m2[1]}/${m2[2]}/${m2[3]}/${m2[4]}/`;
+    }
+    return `/${clean}/`;
+  }
+
+  parseAndSetContent(rawText) {
+    let body = rawText;
+    let fm = {};
+
+    const match = rawText.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+    if (match) {
+      try {
+        fm = yaml.load(match[1]) || {};
+      } catch (e) {
+        console.warn('Failed to parse YAML frontmatter:', e);
+      }
+      body = match[2];
+    }
+
+    this.rawFrontmatter = fm || {};
+
+    let formDate = '';
+    if (fm.date) {
+      if (typeof fm.date === 'string' && fm.date.length >= 16) {
+        // e.g. "2026-11-17 14:30:00 -0800" -> "2026-11-17T14:30"
+        formDate = fm.date.slice(0, 10) + 'T' + fm.date.slice(11, 16);
+      } else {
+        try {
+          formDate = new Date(fm.date).toISOString().slice(0, 16);
+        } catch (_) {
+          formDate = String(fm.date);
+        }
+      }
+    }
+
+    this.frontmatter = {
+      title: fm.title || '',
+      date: formDate,
+      tags: Array.isArray(fm.tags) ? fm.tags : [],
+      draft: typeof fm.draft === 'boolean' ? fm.draft : true,
+      type: fm.type || 'entry',
+    };
+
+    if (this.editor) {
+      this.editor.commands.setContent(body);
+    }
+  }
+
+  serializePost() {
+    if (this.mode === 'markdown') {
+      return this.rawMarkdownContent;
+    }
+
+    const bodyMarkdown = this.editor.storage.markdown.getMarkdown();
+
+    // Preserve original date string if not modified by user in datetime-local input
+    let outDate = this.frontmatter.date;
+    if (this.rawFrontmatter && this.rawFrontmatter.date) {
+      const origDateStr = String(this.rawFrontmatter.date);
+      const origNormalized = origDateStr.slice(0, 10) + 'T' + origDateStr.slice(11, 16);
+      if (this.frontmatter.date === origNormalized || this.frontmatter.date === origDateStr) {
+        outDate = this.rawFrontmatter.date;
+      }
+    }
+
+    const fmObj = {
+      ...(this.rawFrontmatter || {}),
+      title: this.frontmatter.title,
+      date: outDate,
+      tags: this.frontmatter.tags,
+      type: this.frontmatter.type,
+      draft: this.frontmatter.draft,
+    };
+
+    const yamlStr = yaml.dump(fmObj, { lineWidth: -1 }).trim();
+    return `---\n${yamlStr}\n---\n\n${bodyMarkdown.trim()}\n`;
+  }
+
+  setMode(newMode) {
+    if (this.mode === newMode) return;
+    if (newMode === 'markdown') {
+      this.rawMarkdownContent = this.serializePost();
+      this.mode = 'markdown';
+    } else {
+      this.parseAndSetContent(this.rawMarkdownContent);
+      this.mode = 'visual';
+    }
+    this.requestUpdate();
+  }
+
+  openLinkEdit() {
+    this.linkUrl = this.editor.getAttributes('link').href || '';
+    this.isEditingLink = true;
+    this.requestUpdate();
+    setTimeout(() => {
+      this.updateBubbleMenu();
+      const input = this.querySelector('.bubble-link-input');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }, 30);
+  }
+
+  cancelLinkEdit() {
+    this.isEditingLink = false;
+    this.requestUpdate();
+    setTimeout(() => this.updateBubbleMenu(), 10);
+  }
+
+  setLink() {
+    const url = (this.linkUrl || '').trim();
+    if (url) {
+      this.editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+    } else {
+      this.editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    }
+    this.isEditingLink = false;
+    this.requestUpdate();
+    setTimeout(() => this.updateBubbleMenu(), 10);
+  }
+
+  unsetLink() {
+    this.editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    this.isEditingLink = false;
+    this.linkUrl = '';
+    this.requestUpdate();
+    setTimeout(() => this.updateBubbleMenu(), 10);
+  }
+
+  async savePost() {
+    if (!this.selectedPath) return;
+    this.status = 'Saving...';
+    this.errorMessage = '';
+
+    try {
+      const fullContent = this.serializePost();
+      const res = await fetch('/__api/post', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: this.selectedPath,
+          content: fullContent,
+        }),
+      });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}: Save failed`);
+      const result = await res.json();
+      this.isDirty = false;
+      this.status = `Saved (${result.bytes} bytes)`;
+    } catch (err) {
+      console.error('Save failed:', err);
+      this.errorMessage = `Save Error: ${err.message}`;
+      this.status = 'Save error';
+    }
+  }
+
+  _onPostSelect(e) {
+    const path = e.target.value;
+    if (path && path !== this.selectedPath) {
+      if (this.isDirty && !confirm('You have unsaved changes. Discard and switch?')) {
+        e.target.value = this.selectedPath;
+        return;
+      }
+      this.loadPost(path);
+    }
+  }
+
+  _onFMChange(field, val) {
+    this.frontmatter = { ...this.frontmatter, [field]: val };
+    this.isDirty = true;
+    this.status = 'Unsaved changes';
+  }
+
+  _onRawMarkdownInput(e) {
+    this.rawMarkdownContent = e.target.value;
+    this.isDirty = true;
+    this.status = 'Unsaved changes';
+  }
+
+  render() {
+    return html`
+      <div class="editor-shell">
+        <!-- Floating TipTap Bubble Menu -->
+        <div id="bubble-menu" class="bubble-menu">
+          ${this.isEditingLink
+            ? html`
+                <div class="bubble-link-panel">
+                  <input
+                    type="text"
+                    class="bubble-link-input"
+                    .value=${this.linkUrl}
+                    @input=${e => (this.linkUrl = e.target.value)}
+                    @keydown=${e => {
+                      if (e.key === 'Enter') this.setLink();
+                      if (e.key === 'Escape') this.cancelLinkEdit();
+                    }}
+                    placeholder="https://..."
+                  />
+                  <button class="bubble-btn" @click=${this.setLink} title="Apply Link">✓</button>
+                  <button class="bubble-btn" @click=${this.unsetLink} title="Remove Link">✕</button>
+                  ${this.linkUrl
+                    ? html`
+                        <a
+                          class="bubble-btn"
+                          href="${this.linkUrl}"
+                          target="_blank"
+                          rel="noopener"
+                          title="Open link in new tab"
+                        >
+                          ↗
+                        </a>
+                      `
+                    : ''}
+                </div>
+              `
+            : html`
+                <button
+                  class="bubble-btn ${this.editor?.isActive('bold') ? 'is-active' : ''}"
+                  @click=${() => this.editor.chain().focus().toggleBold().run()}
+                  title="Bold (Cmd+B)"
+                >
+                  <strong>B</strong>
+                </button>
+                <button
+                  class="bubble-btn ${this.editor?.isActive('italic') ? 'is-active' : ''}"
+                  @click=${() => this.editor.chain().focus().toggleItalic().run()}
+                  title="Italic (Cmd+I)"
+                >
+                  <em>I</em>
+                </button>
+                <button
+                  class="bubble-btn ${this.editor?.isActive('strike') ? 'is-active' : ''}"
+                  @click=${() => this.editor.chain().focus().toggleStrike().run()}
+                  title="Strikethrough"
+                >
+                  <s>S</s>
+                </button>
+                <button
+                  class="bubble-btn ${this.editor?.isActive('code') ? 'is-active' : ''}"
+                  @click=${() => this.editor.chain().focus().toggleCode().run()}
+                  title="Inline Code"
+                >
+                  &lt;&gt;
+                </button>
+                <div class="bubble-divider"></div>
+                <button
+                  class="bubble-btn ${this.editor?.isActive('link') ? 'is-active' : ''}"
+                  @click=${this.openLinkEdit}
+                  title="Link (Cmd+K)"
+                >
+                  🔗
+                </button>
+                <div class="bubble-divider"></div>
+                <button
+                  class="bubble-btn"
+                  @click=${() => this.editor.chain().focus().unsetAllMarks().clearNodes().run()}
+                  title="Clear Formatting"
+                >
+                  ✕
+                </button>
+              `}
+        </div>
+
+        <!-- Top Sticky Header -->
+        <header class="editor-header">
+          <div class="editor-header-left">
+            <span class="editor-title-badge">Easy-Blog Oven</span>
+            <select class="post-select" @change=${this._onPostSelect}>
+              ${this.posts.length === 0
+                ? html`<option value="">Loading posts...</option>`
+                : this.posts.map(
+                    p => html`
+                      <option value=${p.path} ?selected=${p.path === this.selectedPath}>
+                        ${p.draft ? '[DRAFT] ' : ''}${p.title || p.slug || p.path}
+                      </option>
+                    `
+                  )}
+            </select>
+
+            <!-- Mode Toggle -->
+            <div class="mode-toggle">
+              <button
+                class="mode-btn ${this.mode === 'visual' ? 'active' : ''}"
+                @click=${() => this.setMode('visual')}
+              >
+                Visual
+              </button>
+              <button
+                class="mode-btn ${this.mode === 'markdown' ? 'active' : ''}"
+                @click=${() => this.setMode('markdown')}
+              >
+                Raw Markdown
+              </button>
+            </div>
+          </div>
+
+          <div class="editor-header-right">
+            <span class="status-indicator ${this.isDirty ? 'dirty' : 'saved'}">${this.status}</span>
+            <label
+              class="btn btn-secondary"
+              style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;"
+              title="Upload image to current post bundle"
+            >
+              <span>🖼️ Add Image</span>
+              <input
+                type="file"
+                accept="image/*"
+                style="display: none;"
+                @change=${e => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    this.uploadAndInsertImage(file);
+                    e.target.value = '';
+                  }
+                }}
+              />
+            </label>
+            <button class="btn" @click=${this.savePost} ?disabled=${this.loading}>
+              Save (Cmd+S)
+            </button>
+            ${this.selectedPath
+              ? html`
+                  <a
+                    class="btn btn-secondary"
+                    href="${this.getEffectiveLiveUrl()}"
+                    target="_blank"
+                  >
+                    View Live Post ↗
+                  </a>
+                `
+              : ''}
+          </div>
+        </header>
+
+        ${this.errorMessage
+          ? html`
+              <div style="background: #f87171; color: #7f1d1d; padding: 0.75rem 1.5rem; font-weight: bold; border-bottom: 1px solid #b91c1c;">
+                ${this.errorMessage}
+              </div>
+            `
+          : ''}
+
+        <!-- Main Editing Canvas -->
+        <section class="main editor-container">
+          ${this.mode === 'markdown'
+            ? html`
+                <div class="raw-markdown-container">
+                  <textarea
+                    class="raw-markdown-textarea"
+                    .value=${this.rawMarkdownContent}
+                    @input=${this._onRawMarkdownInput}
+                    placeholder="Enter raw markdown here..."
+                  ></textarea>
+                </div>
+              `
+            : html`
+                <div class="editor-canvas">
+                  <!-- Authentic Post Header directly in the post grid -->
+                  <header class="editor-post-header content-grid">
+                    <div class="header-time-row">
+                      <input
+                        type="datetime-local"
+                        class="header-date-input"
+                        .value=${this.frontmatter.date}
+                        @input=${e => this._onFMChange('date', e.target.value)}
+                        title="Click to change publication date/time"
+                      />
+                      <label class="header-draft-badge ${this.frontmatter.draft ? 'is-draft' : ''}">
+                        <input
+                          type="checkbox"
+                          style="display: none;"
+                          .checked=${this.frontmatter.draft}
+                          @change=${e => this._onFMChange('draft', e.target.checked)}
+                        />
+                        ${this.frontmatter.draft ? '● Draft' : '✓ Published'}
+                      </label>
+                    </div>
+
+                    <h1
+                      class="title editor-title-field"
+                      contenteditable="true"
+                      @blur=${e => this._onFMChange('title', e.target.innerText.trim())}
+                      @keydown=${e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          e.target.blur();
+                        }
+                      }}
+                      title="Click to edit post title"
+                    >
+                      ${this.frontmatter.title || 'Untitled Post'}
+                    </h1>
+
+                    <div class="editor-tags-field">
+                      <span style="opacity: 0.6; font-size: 0.85em;"></span>
+                      <input
+                        type="text"
+                        class="editor-tags-input"
+                        .value=${this.frontmatter.tags.join(', ')}
+                        @input=${e =>
+                          this._onFMChange(
+                            'tags',
+                            e.target.value
+                              .split(',')
+                              .map(t => t.trim())
+                              .filter(Boolean)
+                          )}
+                        placeholder="add tags (comma separated)..."
+                      />
+                    </div>
+                  </header>
+
+                  <!-- ProseMirror / TipTap Document Root -->
+                  <div class="tiptap-wrapper">
+                    <div id="editor-target"></div>
+                  </div>
+                </div>
+              `}
+        </section>
+      </div>
+    `;
+  }
+}
+
+customElements.define('blog-editor', BlogEditor);

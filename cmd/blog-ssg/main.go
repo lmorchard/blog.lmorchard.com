@@ -132,7 +132,7 @@ func buildSite(cfg build.Config, search bool) {
 
 func runNew(args []string) {
 	fs := flag.NewFlagSet("new", flag.ExitOnError)
-	postsDir := fs.String("posts", "../../blog.lmorchard.com/content/posts", "Path to posts directory")
+	postsDir := fs.String("posts", "content/posts", "Path to posts directory")
 	slug := fs.String("slug", "", "Custom URL slug (optional, default auto-generated from title)")
 	tagsStr := fs.String("tags", "", "Comma-separated list of tags")
 	draft := fs.Bool("draft", true, "Mark post as draft")
@@ -274,6 +274,7 @@ func runServe(args []string) {
 			defer w.Close()
 		}
 		handler = hub.InjectLiveReload(*buildDir, handler)
+		handler = hub.AttachDevAPI(cfg.PostsPath, "editor", handler)
 	} else {
 		if _, err := os.Stat(*buildDir); os.IsNotExist(err) {
 			fmt.Printf("Build directory not found, running initial build...\n")
