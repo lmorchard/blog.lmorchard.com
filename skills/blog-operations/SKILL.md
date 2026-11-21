@@ -61,12 +61,13 @@ make serve
 
 ---
 
-## Dev Server & Live Reload
+## Dev Server, Live Reload, & In-Browser Editor
 
 - The dev server runs at **http://localhost:9980**.
 - Built-in SSE (Server-Sent Events) live reload connects clients to `/__reload`.
 - Changes to `content/` (posts, pages, static assets) or `templates/` trigger an in-memory rebuild and push an instant browser reload.
 - Live reload scripts are injected dynamically into HTML responses by dev middleware and never pollute disk build artifacts.
+- **In-Browser Post Editor:** Available at **http://localhost:9980/__editor/** (or pass `?path=content/posts/.../index.md`). In `make dev` mode, rendered post pages inject a floating `[✏️ Edit Post]` badge linking directly to the editor. Includes visual block editing, co-located image drag-and-drop upload, `.wide` layout breakout, and raw markdown toggle.
 
 ---
 
