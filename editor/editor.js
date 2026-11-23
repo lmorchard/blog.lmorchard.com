@@ -587,6 +587,7 @@ export class BlogEditor extends LitElement {
     rawMarkdownContent: { type: String },
     isEditingLink: { type: Boolean },
     linkUrl: { type: String },
+    autosaveEnabled: { type: Boolean },
   };
 
   createRenderRoot() {
@@ -616,6 +617,8 @@ export class BlogEditor extends LitElement {
     this.linkUrl = '';
     this.autosaveTimer = null;
     this.autosaveDelayMs = 2000;
+    const savedAuto = localStorage.getItem('easy-blog-oven-autosave');
+    this.autosaveEnabled = savedAuto !== null ? savedAuto === 'true' : true;
   }
 
   async firstUpdated() {
@@ -978,12 +981,25 @@ export class BlogEditor extends LitElement {
     }
   }
 
+  toggleAutosave(enabled) {
+    this.autosaveEnabled = !!enabled;
+    localStorage.setItem('easy-blog-oven-autosave', String(this.autosaveEnabled));
+    if (!this.autosaveEnabled && this.autosaveTimer) {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = null;
+    } else if (this.autosaveEnabled && this.isDirty) {
+      this.scheduleAutosave();
+    }
+    this.requestUpdate();
+  }
+
   scheduleAutosave() {
+    if (!this.autosaveEnabled) return;
     if (this.autosaveTimer) {
       clearTimeout(this.autosaveTimer);
     }
     this.autosaveTimer = setTimeout(() => {
-      if (this.isDirty && !this.loading && this.selectedPath) {
+      if (this.isDirty && !this.loading && this.selectedPath && this.autosaveEnabled) {
         this.savePost(true);
       }
     }, this.autosaveDelayMs);
@@ -1374,9 +1390,35 @@ export class BlogEditor extends LitElement {
                 }}
               />
             </label>
-            <button class="btn" @click=${this.savePost} ?disabled=${this.loading}>
-              Save (Cmd+S)
-            </button>
+            <!-- Combined Autosave Toggle / Manual Save -->
+            <div class="save-control-group">
+              <label
+                class="autosave-pill ${this.autosaveEnabled ? 'active' : ''}"
+                title="${this.autosaveEnabled
+                  ? 'Autosave is ON (saves 2s after typing). Click to turn off.'
+                  : 'Autosave is OFF. Click to turn on.'}"
+              >
+                <input
+                  type="checkbox"
+                  style="display: none;"
+                  .checked=${this.autosaveEnabled}
+                  @change=${e => this.toggleAutosave(e.target.checked)}
+                />
+                <span>${this.autosaveEnabled ? '⚡ Autosave' : 'Autosave Off'}</span>
+              </label>
+              ${!this.autosaveEnabled
+                ? html`
+                    <button
+                      class="btn ${this.isDirty ? 'btn-save-dirty' : ''}"
+                      @click=${() => this.savePost(false)}
+                      ?disabled=${this.loading}
+                      title="Save changes to disk (Cmd+S)"
+                    >
+                      Save (Cmd+S)
+                    </button>
+                  `
+                : ''}
+            </div>
             ${this.selectedPath
               ? html`
                   <a

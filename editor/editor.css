@@ -120,6 +120,44 @@ body.editor-body {
   border: 1px solid var(--theme-border-color, #6b6355);
 }
 
+/* Combined Autosave Toggle & Save Control Group */
+.save-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.autosave-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--theme-border-color, #6b6355);
+  background: var(--theme-highlighted-bg-color, #e4e0d6);
+  color: var(--theme-text-color, #26221c);
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.autosave-pill:hover {
+  opacity: 0.85;
+}
+
+.autosave-pill.active {
+  background: rgba(21, 128, 61, 0.15);
+  color: #15803d;
+  border-color: #15803d;
+}
+
+.btn-save-dirty {
+  background: #d97706;
+  color: #ffffff;
+}
+
 /* Editor Canvas */
 .editor-container {
   display: flex;
