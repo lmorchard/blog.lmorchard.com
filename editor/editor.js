@@ -631,6 +631,8 @@ export class BlogEditor extends LitElement {
       this.errorMessage = `Fetch Error: ${err.message}`;
     }
 
+    this.setupLiveReload();
+
     window.addEventListener('keydown', e => {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault();
@@ -909,6 +911,62 @@ export class BlogEditor extends LitElement {
     }
   }
 
+  async refreshPostsIndex() {
+    try {
+      const res = await fetch('/__api/posts');
+      if (res.ok) {
+        const data = await res.json();
+        this.posts = Array.isArray(data) ? data : [];
+      }
+    } catch (_) {}
+  }
+
+  setupLiveReload() {
+    try {
+      const es = new EventSource('/__reload');
+      es.addEventListener('reload', async () => {
+        console.log('[editor-live-reload] Server change detected');
+        await this.refreshPostsIndex();
+
+        if (!this.selectedPath) return;
+
+        try {
+          const res = await fetch(`/__api/post?path=${encodeURIComponent(this.selectedPath)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+
+          // If the file content on disk matches what we already have, ignore (e.g. from our own save)
+          if (!data.content || data.content === this.rawMarkdownContent) {
+            return;
+          }
+
+          if (this.isDirty) {
+            console.warn('[editor-live-reload] File changed on disk, but editor has unsaved changes.');
+            this.status = '⚠️ External changes on disk (click to reload)';
+            this.requestUpdate();
+            return;
+          }
+
+          console.log(`[editor-live-reload] Auto-refreshing clean post from disk: ${this.selectedPath}`);
+          this.rawMarkdownContent = data.content;
+          this.parseAndSetContent(data.content);
+          this.selectedPath = data.path || this.selectedPath;
+          this.liveUrl = data.url || this.liveUrl;
+          this.isDirty = false;
+          this.status = 'Updated from disk';
+          this.requestUpdate();
+        } catch (err) {
+          console.error('[editor-live-reload] Failed to update post:', err);
+        }
+      });
+      es.addEventListener('error', () => {
+        // SSE handles auto-reconnect
+      });
+    } catch (err) {
+      console.error('[editor-live-reload] EventSource initialization failed:', err);
+    }
+  }
+
   async loadPost(path) {
     if (!path) return;
     this.loading = true;
@@ -996,7 +1054,7 @@ export class BlogEditor extends LitElement {
     };
 
     if (this.editor) {
-      this.editor.commands.setContent(body);
+      this.editor.commands.setContent(body, false);
     }
   }
 
@@ -1100,6 +1158,7 @@ export class BlogEditor extends LitElement {
 
       if (!res.ok) throw new Error(`HTTP ${res.status}: Save failed`);
       const result = await res.json();
+      this.rawMarkdownContent = fullContent;
       this.isDirty = false;
       this.status = `Saved (${result.bytes} bytes)`;
     } catch (err) {
@@ -1250,7 +1309,18 @@ export class BlogEditor extends LitElement {
           </div>
 
           <div class="editor-header-right">
-            <span class="status-indicator ${this.isDirty ? 'dirty' : 'saved'}">${this.status}</span>
+            <span
+              class="status-indicator ${this.isDirty ? 'dirty' : 'saved'}"
+              style="cursor: pointer;"
+              title="Click to reload post from disk"
+              @click=${() => {
+                if (this.selectedPath) {
+                  if (!this.isDirty || confirm('Discard local edits and reload post from disk?')) {
+                    this.loadPost(this.selectedPath);
+                  }
+                }
+              }}
+            >${this.status}</span>
             <label
               class="btn btn-secondary"
               style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;"
