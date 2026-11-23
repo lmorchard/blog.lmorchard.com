@@ -614,6 +614,8 @@ export class BlogEditor extends LitElement {
     this.rawMarkdownContent = '';
     this.isEditingLink = false;
     this.linkUrl = '';
+    this.autosaveTimer = null;
+    this.autosaveDelayMs = 2000;
   }
 
   async firstUpdated() {
@@ -659,8 +661,15 @@ export class BlogEditor extends LitElement {
 
     window.addEventListener('beforeunload', e => {
       if (this.isDirty) {
+        if (this.selectedPath) this.savePost(true);
         e.preventDefault();
         e.returnValue = '';
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && this.isDirty && this.selectedPath) {
+        this.savePost(true);
       }
     });
 
@@ -738,6 +747,7 @@ export class BlogEditor extends LitElement {
         this.isDirty = true;
         this.status = 'Unsaved changes';
         this.requestUpdate();
+        this.scheduleAutosave();
       },
       onSelectionUpdate: () => {
         if (this.editor.isActive('link')) {
@@ -829,6 +839,7 @@ export class BlogEditor extends LitElement {
 
       this.isDirty = true;
       this.status = `Uploaded ${result.filename} (${result.bytes} bytes)`;
+      this.scheduleAutosave();
     } catch (err) {
       console.error('Image upload failed:', err);
       this.errorMessage = `Upload Error: ${err.message}`;
@@ -967,7 +978,22 @@ export class BlogEditor extends LitElement {
     }
   }
 
+  scheduleAutosave() {
+    if (this.autosaveTimer) {
+      clearTimeout(this.autosaveTimer);
+    }
+    this.autosaveTimer = setTimeout(() => {
+      if (this.isDirty && !this.loading && this.selectedPath) {
+        this.savePost(true);
+      }
+    }, this.autosaveDelayMs);
+  }
+
   async loadPost(path) {
+    if (this.autosaveTimer) {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = null;
+    }
     if (!path) return;
     this.loading = true;
     this.status = `Loading...`;
@@ -1140,9 +1166,13 @@ export class BlogEditor extends LitElement {
     setTimeout(() => this.updateBubbleMenu(), 10);
   }
 
-  async savePost() {
+  async savePost(isAuto = false) {
+    if (this.autosaveTimer) {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = null;
+    }
     if (!this.selectedPath) return;
-    this.status = 'Saving...';
+    this.status = isAuto ? 'Autosaving...' : 'Saving...';
     this.errorMessage = '';
 
     try {
@@ -1160,11 +1190,13 @@ export class BlogEditor extends LitElement {
       const result = await res.json();
       this.rawMarkdownContent = fullContent;
       this.isDirty = false;
-      this.status = `Saved (${result.bytes} bytes)`;
+      this.status = isAuto ? 'Autosaved' : `Saved (${result.bytes} bytes)`;
+      this.requestUpdate();
     } catch (err) {
       console.error('Save failed:', err);
       this.errorMessage = `Save Error: ${err.message}`;
       this.status = 'Save error';
+      this.requestUpdate();
     }
   }
 
@@ -1183,12 +1215,14 @@ export class BlogEditor extends LitElement {
     this.frontmatter = { ...this.frontmatter, [field]: val };
     this.isDirty = true;
     this.status = 'Unsaved changes';
+    this.scheduleAutosave();
   }
 
   _onRawMarkdownInput(e) {
     this.rawMarkdownContent = e.target.value;
     this.isDirty = true;
     this.status = 'Unsaved changes';
+    this.scheduleAutosave();
   }
 
   render() {
