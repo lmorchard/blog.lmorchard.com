@@ -6,6 +6,7 @@ tags:
   - halloween
   - esp8266
   - iot
+  - electronics
 ---
 
 **TL;DR**: I made a wifi pumpkin using an ESP8266 with LED matrix eyes and mouth.

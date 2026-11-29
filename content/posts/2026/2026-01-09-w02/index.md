@@ -10,6 +10,7 @@ tags:
   - esp32
   - backups
   - homelab
+  - electronics
 layout: post
 ---
 

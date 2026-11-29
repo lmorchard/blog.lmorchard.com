@@ -12,6 +12,7 @@ tags:
   - portland
   - pdx
   - atari
+  - electronics
 layout: post
 ---
 

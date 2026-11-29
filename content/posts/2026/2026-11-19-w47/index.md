@@ -9,6 +9,7 @@ tags:
   - gaming
   - ai
   - cats
+  - electronics
 layout: post
 ---
 

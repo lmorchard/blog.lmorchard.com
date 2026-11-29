@@ -9,6 +9,7 @@ tags:
   - cats
   - networking
   - hardware
+  - electronics
 layout: post
 ---
 

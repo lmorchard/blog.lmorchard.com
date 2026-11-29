@@ -13,6 +13,7 @@ tags:
   - travel
   - portland
   - pdx
+  - electronics
 layout: post
 ---
 

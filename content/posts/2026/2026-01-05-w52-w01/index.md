@@ -12,6 +12,7 @@ tags:
   - ai
   - llms
   - metablogging
+  - electronics
 layout: post
 ---
 

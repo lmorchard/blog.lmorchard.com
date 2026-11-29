@@ -7,6 +7,7 @@ tags:
   - atari
   - atari800
   - raspi
+  - electronics
 ---
 
 **TL;DR**: The first computer I programmed was an Atari 800. I'm using a Raspberry Pi Zero W and a simple serial voltage conversion circuit to load disk images from the internet onto my Atari 800.
