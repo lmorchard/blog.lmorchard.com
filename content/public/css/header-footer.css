@@ -166,21 +166,26 @@ body>header>nav.main-nav {
   }
 }
 
-body>header>nav ul {
+body>header>nav > ul {
   width: 100%;
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
   list-style-type: none;
-  column-gap: 0.75em;
+  column-gap: 0.85em;
   align-items: center;
-  margin: 0;
+  margin: 0 0 0.5em 0;
   padding: 0;
   white-space: nowrap;
   justify-content: flex-end;
 }
 
-body>header>nav ul li .fa {
+body>header>nav > ul > li {
+  display: inline-flex;
+  align-items: center;
+}
+
+body>header>nav > ul > li .fa {
   padding-right: 0.125em;
 }
 
@@ -256,12 +261,12 @@ body>header text {
 }
 
 /* --- Outpost Network Dropdown Menu in Header Nav --- */
-body>header>nav ul li:has(.outpost-menu) {
+body>header>nav > ul > li:has(.outpost-menu) {
   display: inline-flex;
   align-items: center;
 }
 
-body>header>nav ul li .outpost-menu summary.outpost-menu-button {
+body>header>nav > ul > li .outpost-menu summary.outpost-menu-button {
   background: transparent;
   border: 1px solid transparent;
   padding: 1px 6px;
@@ -276,8 +281,8 @@ body>header>nav ul li .outpost-menu summary.outpost-menu-button {
   transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-body>header>nav ul li .outpost-menu summary.outpost-menu-button:hover,
-body>header>nav ul li .outpost-menu[open] summary.outpost-menu-button {
+body>header>nav > ul > li .outpost-menu summary.outpost-menu-button:hover,
+body>header>nav > ul > li .outpost-menu[open] summary.outpost-menu-button {
   color: var(--theme-link-color);
   border-color: var(--theme-border-color);
   background: var(--theme-highlighted-bg-color);
@@ -363,21 +368,33 @@ body>header>nav ul li .outpost-menu[open] summary.outpost-menu-button {
 }
 
 .outpost-menu .outpost-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  list-style: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 2px !important;
+  text-align: left !important;
+  width: 100% !important;
+}
+
+.outpost-menu .outpost-list > li {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
   text-align: left !important;
 }
 
 .outpost-menu .outpost-item {
   display: flex !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 10px;
-  padding: 6px 8px;
+  gap: 10px !important;
+  padding: 6px 8px !important;
   border-radius: 4px;
   text-decoration: none;
   color: var(--theme-text-color);

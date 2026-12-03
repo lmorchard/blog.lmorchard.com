@@ -60,18 +60,21 @@
         </div>
       </div>
       <nav class="main-nav">
-        <div class="main-nav-top">
-          <div id="search"></div>
-          <div class="theme-selector">
-            <theme-selector title="Enable dark theme">
-              <label>
-                <input type="checkbox" />
-                <span class="slider"></span>
-              </label>
-            </theme-selector>
-          </div>
-        </div>
         <ul>
+          <li>
+            <a href="https://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
+          </li>
+          <li>
+            <a href="{{.Site.BaseURL}}/archives.html"><span class="fa fa-archive"></span> archives</a>
+          </li>
+          <li>
+            <a href="{{if .Page.FeedURL}}{{.Page.FeedURL}}{{else}}{{.Site.BaseURL}}/index.rss{{end}}" title="Feed"><span class="fa fa-rss"></span> feed</a>
+          </li>
+          {{range .Site.NavPages}}
+          <li>
+            <a href="{{$.Site.BaseURL}}/{{.Path}}/"><span class="fa fa-file-text-o"></span> {{.Title}}</a>
+          </li>
+          {{end}}
           <li>
             <details class="outpost-menu" data-pagefind-ignore>
               <summary class="outpost-menu-button" title="L.M. Orchard Outpost Network">
@@ -149,21 +152,18 @@
               </div>
             </details>
           </li>
-          <li>
-            <a href="https://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
-          </li>
-          <li>
-            <a href="{{.Site.BaseURL}}/archives.html"><span class="fa fa-archive"></span> archives</a>
-          </li>
-          <li>
-            <a href="{{if .Page.FeedURL}}{{.Page.FeedURL}}{{else}}{{.Site.BaseURL}}/index.rss{{end}}" title="Feed"><span class="fa fa-rss"></span> feed</a>
-          </li>
-          {{range .Site.NavPages}}
-          <li>
-            <a href="{{$.Site.BaseURL}}/{{.Path}}/"><span class="fa fa-file-text-o"></span> {{.Title}}</a>
-          </li>
-          {{end}}
         </ul>
+        <div class="main-nav-top">
+          <div id="search"></div>
+          <div class="theme-selector">
+            <theme-selector title="Enable dark theme">
+              <label>
+                <input type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </theme-selector>
+          </div>
+        </div>
       </nav>
     </header>
 
