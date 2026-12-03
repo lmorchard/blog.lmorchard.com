@@ -254,3 +254,154 @@ body>footer nav ul li {
 body>header text {
   font-family: Bitter, serif !important;
 }
+
+/* --- Outpost Network Dropdown Menu in Header --- */
+body>header>nav .main-nav-top .outpost-menu {
+  flex-shrink: 0;
+}
+
+.outpost-menu {
+  position: relative;
+  display: inline-block;
+  font-family: var(--theme-font-family-mono, monospace);
+  font-size: 13px;
+}
+
+.outpost-menu summary.outpost-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--theme-highlighted-bg-color);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 4px;
+  color: var(--theme-text-color);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.outpost-menu summary.outpost-menu-button::-webkit-details-marker {
+  display: none;
+}
+
+.outpost-menu summary.outpost-menu-button:hover,
+.outpost-menu[open] summary.outpost-menu-button {
+  color: var(--theme-text-color);
+  border-color: var(--theme-link-color);
+  background: color-mix(in srgb, var(--theme-link-color) 12%, var(--theme-highlighted-bg-color));
+}
+
+.outpost-menu .outpost-badge {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.outpost-menu .outpost-label {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.outpost-menu .outpost-arrow {
+  font-size: 10px;
+  opacity: 0.6;
+  transition: transform 0.15s ease;
+}
+
+.outpost-menu[open] .outpost-arrow {
+  transform: rotate(180deg);
+}
+
+.outpost-menu .outpost-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 260px;
+  text-align: left;
+  background-color: var(--theme-highlighted-bg-color, #221f30);
+  border: 1px solid var(--theme-border-color);
+  border-radius: 6px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  z-index: 1000;
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+.outpost-menu .outpost-dropdown-header {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--theme-text-color) 60%, transparent);
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-border-color) 40%, transparent);
+  margin-bottom: 4px;
+  text-align: left;
+}
+
+.outpost-menu .outpost-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.outpost-menu .outpost-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  text-decoration: none;
+  color: var(--theme-text-color);
+  text-align: left;
+  border-left: 2px solid transparent;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.outpost-menu .outpost-item:hover,
+.outpost-menu .outpost-item.active {
+  background: color-mix(in srgb, var(--site-hue, var(--theme-link-color)) 15%, transparent);
+  border-left-color: var(--site-hue, var(--theme-link-color));
+}
+
+.outpost-menu .outpost-item.active {
+  font-weight: 600;
+}
+
+.outpost-menu .outpost-item-icon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.outpost-menu .outpost-item-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.outpost-menu .outpost-item-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--theme-text-color);
+  text-align: left;
+}
+
+.outpost-menu .outpost-item.active .outpost-item-title {
+  color: var(--site-hue, var(--theme-link-color));
+}
+
+.outpost-menu .outpost-item-desc {
+  font-size: 10.5px;
+  color: color-mix(in srgb, var(--theme-text-color) 60%, transparent);
+  text-align: left;
+}

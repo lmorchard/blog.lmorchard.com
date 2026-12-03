@@ -18,8 +18,17 @@
     {{end}}
 
     <link rel="shortcut icon" href="https://www.gravatar.com/avatar/b45c48fc9e05922e2f368a9d7d7d8de1?s=16" />
-    <link rel="stylesheet" type="text/css" href="{{.Site.BaseURL}}/index.css" />
-    <script type="module" src="{{.Site.BaseURL}}/index.js"></script>
+    <script>
+      (function() {
+        var theme = localStorage.getItem("theme") || localStorage.getItem("scheme");
+        if (!theme) {
+          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <link rel="stylesheet" type="text/css" href="{{.Site.BaseURL}}/index.css?v=3" />
+    <script type="module" src="{{.Site.BaseURL}}/index.js?v=3"></script>
 
     <!-- Site Feeds -->
     <link href="{{.Site.BaseURL}}/index.rss" rel="alternate" title="{{.Site.Title}} (Full Text RSS)" type="application/rss+xml" />
@@ -61,10 +70,85 @@
               </label>
             </theme-selector>
           </div>
+          <details class="outpost-menu" data-pagefind-ignore>
+            <summary class="outpost-menu-button" title="L.M. Orchard Outpost Network">
+              <span class="outpost-badge">🌐</span>
+              <span class="outpost-label">Outposts</span>
+              <span class="outpost-arrow" aria-hidden="true">▾</span>
+            </summary>
+            <div class="outpost-dropdown">
+              <div class="outpost-dropdown-header">L.M. Orchard Network</div>
+              <ul class="outpost-list">
+                <li>
+                  <a href="https://lmorchard.com/" class="outpost-item" style="--site-hue: var(--hue-purple)">
+                    <span class="outpost-item-icon">🧾</span>
+                    <span class="outpost-item-text">
+                      <span class="outpost-item-title">lmorchard.com</span>
+                      <span class="outpost-item-desc">Apex &middot; Vitality</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://blog.lmorchard.com/" class="outpost-item active" style="--site-hue: var(--hue-orange)">
+                    <span class="outpost-item-icon">📝</span>
+                    <span class="outpost-item-text">
+                      <span class="outpost-item-title">Blog</span>
+                      <span class="outpost-item-desc">Essays &middot; Weeknotes</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://links.lmorchard.com/" class="outpost-item" style="--site-hue: var(--hue-cyan)">
+                    <span class="outpost-item-icon">🗃️</span>
+                    <span class="outpost-item-text">
+                      <span class="outpost-item-title">Links</span>
+                      <span class="outpost-item-desc">Bookmarks &middot; Archive</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://tools.lmorchard.com/" class="outpost-item" style="--site-hue: var(--hue-crimson)">
+                    <span class="outpost-item-icon">🧰</span>
+                    <span class="outpost-item-text">
+                      <span class="outpost-item-title">Tools</span>
+                      <span class="outpost-item-desc">Utilities &middot; Toys</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://wishlist.lmorchard.com/" class="outpost-item" style="--site-hue: var(--hue-yellow)">
+                    <span class="outpost-item-icon">🎁</span>
+                    <span class="outpost-item-text">
+                      <span class="outpost-item-title">Wishlist</span>
+                      <span class="outpost-item-desc">Parts &middot; Books</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://mixtapes.lmorchard.com/" class="outpost-item" style="--site-hue: var(--hue-rose)">
+                    <span class="outpost-item-icon">📼</span>
+                    <span class="outpost-item-text">
+                      <span class="outpost-item-title">Mixtapes</span>
+                      <span class="outpost-item-desc">Playlists &middot; Tapes</span>
+                    </span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://old-toots.lmorchard.com/" class="outpost-item" style="--site-hue: var(--hue-purple)">
+                    <span class="outpost-item-icon">🦴</span>
+                    <span class="outpost-item-text">
+                      <span class="outpost-item-title">Old Toots</span>
+                      <span class="outpost-item-desc">Fediverse Archive</span>
+                    </span>
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </details>
         </div>
         <ul>
           <li>
-            <a href="http://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
+            <a href="https://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
           </li>
           <li>
             <a href="{{.Site.BaseURL}}/archives.html"><span class="fa fa-archive"></span> archives</a>
@@ -96,7 +180,7 @@
       <nav class="right">
         <ul>
           <li>
-            <a href="http://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
+            <a href="https://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
           </li>
           <li>
             <a href="{{.Site.BaseURL}}/archives.html"><span class="fa fa-archive"></span> archives</a>

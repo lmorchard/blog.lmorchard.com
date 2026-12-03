@@ -1,4 +1,4 @@
-import "./js/components/index.js";
+import "./js/components/index.js?v=2";
 // import "./js/disqus-lazy-loader.js";
 // import "./js/media-lazy-loader.js";
 import "./js/remark42-loader.js";
@@ -22,3 +22,19 @@ async function main() {
 }
 
 main().catch((err) => console.error(err));
+
+// Close open outpost menus on click outside or Escape
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("details.outpost-menu[open]").forEach((menu) => {
+    if (!menu.contains(e.target)) {
+      menu.removeAttribute("open");
+    }
+  });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    document.querySelectorAll("details.outpost-menu[open]").forEach((menu) => {
+      menu.removeAttribute("open");
+    });
+  }
+});

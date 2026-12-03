@@ -29,78 +29,28 @@ class ThemeSelector extends HTMLElement {
   }
 
   getPreferredColorScheme() {
-    let systemScheme = "light";
-    if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      systemScheme = "dark";
-    }
-    let chosenScheme = systemScheme;
-    if (localStorage.getItem("scheme")) {
-      chosenScheme = localStorage.getItem("scheme");
-    }
-    if (systemScheme === chosenScheme) {
-      localStorage.removeItem("scheme");
-    }
-    return chosenScheme;
+    const saved = localStorage.getItem("theme") || localStorage.getItem("scheme");
+    if (saved) return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
   savePreferredColorScheme(scheme) {
-    let systemScheme = "light";
-    if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      systemScheme = "dark";
-    }
+    const systemScheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     if (systemScheme === scheme) {
+      localStorage.removeItem("theme");
       localStorage.removeItem("scheme");
     } else {
+      localStorage.setItem("theme", scheme);
       localStorage.setItem("scheme", scheme);
     }
   }
 
   applyPreferredColorScheme(scheme) {
+    document.documentElement.setAttribute("data-theme", scheme);
     document.body.classList[scheme === "light" ? "add" : "remove"]("theme-light");
     document.body.classList[scheme === "dark" ? "add" : "remove"]("theme-dark");
 
-    for (let s = 0; s < document.styleSheets.length; s++) {
-      try {
-        for (let i = 0; i < document.styleSheets[s].cssRules.length; i++) {
-          const rule = document.styleSheets[s].cssRules[i];
-          if (
-            rule &&
-            rule.media &&
-            rule.media.mediaText.includes("prefers-color-scheme")
-          ) {
-            switch (scheme) {
-              case "light":
-                rule.media.appendMedium("original-prefers-color-scheme");
-                if (rule.media.mediaText.includes("light"))
-                  rule.media.deleteMedium("(prefers-color-scheme: light)");
-                if (rule.media.mediaText.includes("dark"))
-                  rule.media.deleteMedium("(prefers-color-scheme: dark)");
-                break;
-              case "dark":
-                rule.media.appendMedium("(prefers-color-scheme: light)");
-                rule.media.appendMedium("(prefers-color-scheme: dark)");
-                if (rule.media.mediaText.includes("original"))
-                  rule.media.deleteMedium("original-prefers-color-scheme");
-                break;
-              default:
-                rule.media.appendMedium("(prefers-color-scheme: dark)");
-                if (rule.media.mediaText.includes("light"))
-                  rule.media.deleteMedium("(prefers-color-scheme: light)");
-                if (rule.media.mediaText.includes("original"))
-                  rule.media.deleteMedium("original-prefers-color-scheme");
-                break;
-            }
-          }
-        }
-      } catch (e) {
-        // ignore "Not allowed to access cross-origin stylesheet" errors
-        // from external stylesheets (e.g. Google Fonts)
-        if (e.name === "SecurityError") continue;
-        console.warn("theme selector problem:", e, e.name);
-      }
-    }
-
-    // Dispatch a custom event to notify other components of the theme change
+    // Dispatch a custom event to notify other components (e.g. maze-background)
     window.dispatchEvent(
       new CustomEvent("themechange", {
         detail: { scheme },

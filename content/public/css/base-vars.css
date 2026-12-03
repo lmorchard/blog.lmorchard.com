@@ -6,28 +6,46 @@
   --column-gap: 1.75em;
   --row-gap: 1.75em;
 
-  /* :root IS the light theme. There is deliberately no
-     @media (prefers-color-scheme: light) block anywhere — theme-selector.js
-     disables such a block exactly when it should apply (it deletes the light
-     medium and appends a bogus "original-prefers-color-scheme"), so light
-     values that live in one are unreachable. Dark overrides go in index.css's
-     dark block, which works because its branch appends mediums rather than
-     deleting them. */
-  --theme-background-color: rgba(242, 240, 235, 1);
-  --theme-background-color-transparent: rgba(242, 240, 235, 0.7);
-  --theme-highlighted-bg-color: #e4e0d6;
-  --theme-dialog-bg-color: rgba(192, 192, 192, 0.8);
-  --theme-text-color: #26221c;
-  --theme-border-color: #6b6355;
-  --theme-link-color: #0c5a72;
-
   --theme-font-family-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo,
     Consolas, "DejaVu Sans Mono", monospace;
 
-  /* Pattern ink derives from the text colour so it re-tints for any future
-     theme with no extra work. Dark uses a lower alpha because light ink on a
-     dark field reads stronger at equal alpha. */
-  --pattern-ink: color-mix(in srgb, var(--theme-text-color) 13%, transparent);
+  /* Standardized font tokens matching outpost-design */
+  --font-serif: var(--theme-font-family);
+  --font-mono: var(--theme-font-family-mono);
+
+  /* Universal Accent Hues (shared semantic across the estate) */
+  --hue-orange: #ffb86c;  /* blog */
+  --hue-cyan: #8be9fd;    /* links */
+  --hue-purple: #bd93f9;  /* fediverse / old-toots */
+  --hue-green: #50fa7b;   /* github */
+  --hue-yellow: #f1fa8c;  /* wishlist */
+  --hue-rose: #ff79c6;    /* mixtapes */
+  --hue-crimson: #ff5555; /* tools */
+
+  /* Standardized --theme-* tokens (Light / Paper Default) */
+  --theme-bg: rgba(242, 240, 235, 1);
+  --theme-bg-translucent: rgba(242, 240, 235, 0.7);
+  --theme-text: #26221c;
+  --theme-text-muted: color-mix(in srgb, var(--theme-text) 70%, transparent);
+  --theme-text-faint: color-mix(in srgb, var(--theme-text) 40%, transparent);
+  --theme-border: #6b6355;
+  --theme-border-subtle: color-mix(in srgb, var(--theme-border) 40%, transparent);
+  --theme-accent: #0c5a72;
+  --theme-accent-hover: #083c4c;
+  --theme-link: var(--theme-accent);
+  --theme-surface-well: #e4e0d6;
+  --theme-dialog-bg: rgba(192, 192, 192, 0.8);
+  --theme-pattern-ink: color-mix(in srgb, var(--theme-text) 13%, transparent);
+
+  /* Backward-compatibility aliases for existing blog stylesheets */
+  --theme-background-color: var(--theme-bg);
+  --theme-background-color-transparent: var(--theme-bg-translucent);
+  --theme-highlighted-bg-color: var(--theme-surface-well);
+  --theme-dialog-bg-color: var(--theme-dialog-bg);
+  --theme-text-color: var(--theme-text);
+  --theme-border-color: var(--theme-border);
+  --theme-link-color: var(--theme-accent);
+  --pattern-ink: var(--theme-pattern-ink);
 
   /* body's own margin (elements.css). Named because the header and footer
      surfaces have to reach across it to cover the sheet's edges. */

@@ -5,43 +5,86 @@
 @import url("./css/elements.css");
 @import url("./css/page-container.css");
 @import url("./css/content-grid.css");
-@import url("./css/header-footer.css");
+@import url("./css/header-footer.css?v=2");
 @import url("./css/search.css");
 @import url("./css/article.css");
 @import url("./css/content.css");
 @import url("./css/post-list.css");
 @import url("./css/background-pattern.css");
 
-/* Dark theme overrides MUST live in this file, not in an @import'ed one:
-   theme-selector.js walks document.styleSheets looking for
-   prefers-color-scheme rules to rewrite, and only sees top-level rules —
-   @import'ed sheets are separate CSSStyleSheet objects it never reaches.
-
-   There is deliberately no light block here. The light theme is :root in
-   base-vars.css. A light block would be dead code: theme-selector's "light"
-   branch deletes (prefers-color-scheme: light) from the rule's media list and
-   appends the bogus medium "original-prefers-color-scheme", so the block
-   switches OFF exactly when it should switch on. The dark branch appends both
-   mediums instead of deleting, which is why only dark works here. */
+/* Dark theme overrides:
+   - Defaults to dark if system prefers dark (unless user forced light via data-theme="light")
+   - Also activates when user explicitly toggles data-theme="dark" */
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --theme-background-color: rgba(26, 24, 22, 1);
-    --theme-background-color-transparent: rgba(26, 24, 22, 0.7);
-    --theme-highlighted-bg-color: #332f2a;
-    --theme-dialog-bg-color: rgba(0, 0, 0, 0.8);
-    --theme-text-color: #e6e1d8;
-    --theme-border-color: rgba(230, 225, 216, 0.55);
-    --theme-link-color: #7fc3d6;
-    --pattern-ink: color-mix(in srgb, var(--theme-text-color) 9%, transparent);
+  :root:not([data-theme="light"]) {
+    --theme-bg: rgba(26, 24, 22, 1);
+    --theme-bg-translucent: rgba(26, 24, 22, 0.7);
+    --theme-surface-well: #332f2a;
+    --theme-dialog-bg: rgba(0, 0, 0, 0.8);
+    --theme-text: #e6e1d8;
+    --theme-text-muted: color-mix(in srgb, var(--theme-text) 70%, transparent);
+    --theme-text-faint: color-mix(in srgb, var(--theme-text) 40%, transparent);
+    --theme-border: rgba(230, 225, 216, 0.55);
+    --theme-border-subtle: color-mix(in srgb, var(--theme-border) 40%, transparent);
+    --theme-accent: #7fc3d6;
+    --theme-accent-hover: #a1d9e7;
+    --theme-link: var(--theme-accent);
+    --theme-pattern-ink: color-mix(in srgb, var(--theme-text) 9%, transparent);
     --sheet-shadow: 0 0 2.5em rgba(0, 0, 0, 0.35);
     --surface-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
+
+    /* Backward-compatibility aliases for existing blog stylesheets */
+    --theme-background-color: var(--theme-bg);
+    --theme-background-color-transparent: var(--theme-bg-translucent);
+    --theme-highlighted-bg-color: var(--theme-surface-well);
+    --theme-dialog-bg-color: var(--theme-dialog-bg);
+    --theme-text-color: var(--theme-text);
+    --theme-border-color: var(--theme-border);
+    --theme-link-color: var(--theme-accent);
+    --pattern-ink: var(--theme-pattern-ink);
   }
-  body {
-    --pagefind-ui-primary: var(--theme-link-color);
-    --pagefind-ui-text: var(--theme-text-color);
-    --pagefind-ui-background: var(--theme-background-color);
-    --pagefind-ui-border: color-mix(in srgb, var(--theme-border-color) 60%, transparent);
-    --pagefind-ui-tag: color-mix(in srgb, var(--theme-border-color) 40%, transparent);  
+  body:not([data-theme="light"]) {
+    --pagefind-ui-primary: var(--theme-link);
+    --pagefind-ui-text: var(--theme-text);
+    --pagefind-ui-background: var(--theme-bg);
+    --pagefind-ui-border: color-mix(in srgb, var(--theme-border) 60%, transparent);
+    --pagefind-ui-tag: color-mix(in srgb, var(--theme-border) 40%, transparent);  
   }  
+}
+
+:root[data-theme="dark"] {
+  --theme-bg: rgba(26, 24, 22, 1);
+  --theme-bg-translucent: rgba(26, 24, 22, 0.7);
+  --theme-surface-well: #332f2a;
+  --theme-dialog-bg: rgba(0, 0, 0, 0.8);
+  --theme-text: #e6e1d8;
+  --theme-text-muted: color-mix(in srgb, var(--theme-text) 70%, transparent);
+  --theme-text-faint: color-mix(in srgb, var(--theme-text) 40%, transparent);
+  --theme-border: rgba(230, 225, 216, 0.55);
+  --theme-border-subtle: color-mix(in srgb, var(--theme-border) 40%, transparent);
+  --theme-accent: #7fc3d6;
+  --theme-accent-hover: #a1d9e7;
+  --theme-link: var(--theme-accent);
+  --theme-pattern-ink: color-mix(in srgb, var(--theme-text) 9%, transparent);
+  --sheet-shadow: 0 0 2.5em rgba(0, 0, 0, 0.35);
+  --surface-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
+
+  /* Backward-compatibility aliases for existing blog stylesheets */
+  --theme-background-color: var(--theme-bg);
+  --theme-background-color-transparent: var(--theme-bg-translucent);
+  --theme-highlighted-bg-color: var(--theme-surface-well);
+  --theme-dialog-bg-color: var(--theme-dialog-bg);
+  --theme-text-color: var(--theme-text);
+  --theme-border-color: var(--theme-border);
+  --theme-link-color: var(--theme-accent);
+  --pattern-ink: var(--theme-pattern-ink);
+}
+
+:root[data-theme="dark"] body {
+  --pagefind-ui-primary: var(--theme-link);
+  --pagefind-ui-text: var(--theme-text);
+  --pagefind-ui-background: var(--theme-bg);
+  --pagefind-ui-border: color-mix(in srgb, var(--theme-border) 60%, transparent);
+  --pagefind-ui-tag: color-mix(in srgb, var(--theme-border) 40%, transparent);  
 }
