@@ -17,9 +17,12 @@
 
 .post-list ul.posts .date-header h2 {
   margin: 0;
-  font-size: 1.3em;
+  font-family: var(--theme-font-family-mono, monospace);
+  font-size: 0.9em;
   font-weight: 600;
-  color: color-mix(in srgb, var(--theme-text-color) 70%, transparent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--theme-text-faint);
 }
 
 .post-list ul.posts .date-header .date {
@@ -69,8 +72,10 @@
   padding-bottom: 1em;
   border-bottom: 1px solid color-mix(in srgb, var(--theme-border-color) 25%, transparent);
   text-align: center;
-  font-size: 0.8em;
-  color: color-mix(in srgb, var(--theme-text-color) 65%, transparent);
+  font-family: var(--theme-font-family-mono, monospace);
+  font-size: 0.82em;
+  letter-spacing: 0.02em;
+  color: var(--theme-text-muted);
 }
 
 .post-list ul.posts .post:has(+ .date-header) .meta {
@@ -91,48 +96,46 @@
 .post-list ul.posts .post .meta ul.tags {
   display: inline-flex;
   flex-wrap: wrap;
-  column-gap: 0.75em;
-  row-gap: 0;
-  /* keep the baseline sitting with the surrounding "#" and time text */
-  vertical-align: bottom;
+  gap: 5px;
+  vertical-align: middle;
   padding: 0;
-  /* Separation from the preceding time, previously a ::before spacer holding two
-     spaces. As a flex container that pseudo-element becomes a flex ITEM, so a
-     margin is both simpler and does not occupy a slot in the wrap. */
-  margin: 0 0 0 0.5em;
-  /* REQUIRED. The UA stylesheet's `ul { list-style-type: disc }` applies
-     directly here and so beats the `list-style: none` inherited from
-     `.post-list ul.posts`. That did not matter while li.tag was
-     `display: inline` (inline boxes have no marker), but flex items are
-     blockified to `block list-item`, which does render one — and since markers
-     are drawn `outside`, each bullet lands just after the PREVIOUS tag, reading
-     as a stray glyph rather than a leading bullet. */
+  margin: 0 0 0 0.75em;
   list-style: none;
 }
 
-/* The old ::before spacer is gone: see the margin-left above. */
-
 .post-list ul.posts .post .meta ul.tags li.tag {
-  /* margin removed: spacing is column-gap on the flex container now, so a
-     trailing margin does not push the last tag past the container edge. */
   margin: 0;
-  /* Keeps a tag's ::before icon on the same line as its label. */
   white-space: nowrap;
 }
 
 .post-list ul.posts .post .meta ul.tags li.tag:before {
-  content: "";
-  display: inline-block;
-  font-family: FontAwesome;
-  font-style: normal;
-  font-variant: normal;
-  font-weight: normal;
-  line-height: 1;
-  font-size-adjust: none;
-  font-stretch: normal;
-  font-size: inherit;
-  text-rendering: auto;
-  margin-left: 0.125em;
+  display: none !important;
+}
+
+.post-list ul.posts .post .meta ul.tags li.tag a {
+  font-family: var(--theme-font-family-mono, monospace);
+  font-size: 11px;
+  color: var(--theme-text-muted);
+  background-color: var(--theme-surface-well);
+  border: 1px solid color-mix(in srgb, var(--theme-border-color) 40%, transparent);
+  padding: 1px 6px;
+  border-radius: 3px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.4;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.post-list ul.posts .post .meta ul.tags li.tag a::before {
+  content: "#";
+  opacity: 0.6;
+  margin-right: 2px;
+}
+
+.post-list ul.posts .post .meta ul.tags li.tag a:hover {
+  color: var(--theme-accent);
+  border-color: var(--theme-accent);
 }
 
 .post-list ul.posts .post .meta ul.tags li.tag:last-child:after {

@@ -38,8 +38,11 @@ article>header>h1 {
 article>header>time {
   display: flex;
   flex-direction: row;
-  width: 15.5em;
   justify-content: center;
+  font-family: var(--theme-font-family-mono, monospace);
+  font-size: 0.88em;
+  letter-spacing: 0.04em;
+  color: var(--theme-text-muted);
 }
 
 article>header>time span {
@@ -49,6 +52,7 @@ article>header>time span {
 
 article>header>time span a {
   text-decoration: none;
+  color: inherit;
 }
 
 article>header>time .postdate {
@@ -59,28 +63,41 @@ article>header>ul.tags {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  row-gap: 0em;
-  column-gap: 1em;
+  gap: 6px;
   list-style-type: none;
   padding: 0;
-  margin: 0;
-  font-size: 1em;
+  margin: 0.5em 0 0 0;
   justify-content: center;
 }
 
 article>header>ul.tags li::before {
-  content: "";
-  display: inline-block;
-  font-family: FontAwesome;
-  font-style: normal;
-  font-variant: normal;
-  font-weight: normal;
-  line-height: 1;
-  font-size-adjust: none;
-  font-stretch: normal;
-  font-size: inherit;
-  text-rendering: auto;
-  margin-right: 0.25em;
+  display: none !important;
+}
+
+article>header>ul.tags li a {
+  font-family: var(--theme-font-family-mono, monospace);
+  font-size: 11.5px;
+  color: var(--theme-text-muted);
+  background-color: var(--theme-surface-well);
+  border: 1px solid color-mix(in srgb, var(--theme-border-color) 40%, transparent);
+  padding: 1px 7px;
+  border-radius: 3px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.5;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+article>header>ul.tags li a::before {
+  content: "#";
+  opacity: 0.6;
+  margin-right: 2px;
+}
+
+article>header>ul.tags li a:hover {
+  color: var(--theme-accent);
+  border-color: var(--theme-accent);
 }
 
 article>nav.table-of-contents {
