@@ -266,32 +266,52 @@ body>header>nav > ul > li:has(.outpost-menu) {
   align-items: center;
 }
 
+body>header>nav > ul > li .outpost-menu {
+  font-size: inherit !important;
+}
+
 body>header>nav > ul > li .outpost-menu summary.outpost-menu-button {
-  background: transparent;
-  border: 1px solid transparent;
-  padding: 1px 6px;
-  border-radius: 4px;
-  color: var(--theme-link-color);
-  font-family: inherit;
-  font-size: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: var(--theme-link-color) !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: normal !important;
+  line-height: inherit !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.25em !important;
+  transition: color 0.15s ease !important;
+}
+
+body>header>nav > ul > li .outpost-menu summary.outpost-menu-button .outpost-label {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: normal !important;
+  letter-spacing: normal !important;
+  text-decoration: underline !important;
 }
 
 body>header>nav > ul > li .outpost-menu summary.outpost-menu-button:hover,
 body>header>nav > ul > li .outpost-menu[open] summary.outpost-menu-button {
-  color: var(--theme-link-color);
-  border-color: var(--theme-border-color);
-  background: var(--theme-highlighted-bg-color);
+  color: var(--theme-accent-hover, var(--theme-link-color)) !important;
+}
+
+body>header>nav > ul > li .outpost-menu summary.outpost-menu-button .outpost-badge {
+  font-size: 0.95em !important;
+  line-height: 1 !important;
+}
+
+body>header>nav > ul > li .outpost-menu summary.outpost-menu-button .outpost-arrow {
+  font-size: 0.75em !important;
+  opacity: 0.7 !important;
 }
 
 .outpost-menu {
   position: relative;
   display: inline-block;
-  font-size: 13px;
 }
 
 .outpost-menu summary.outpost-menu-button {
