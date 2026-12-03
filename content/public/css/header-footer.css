@@ -255,15 +255,37 @@ body>header text {
   font-family: Bitter, serif !important;
 }
 
-/* --- Outpost Network Dropdown Menu in Header --- */
-body>header>nav .main-nav-top .outpost-menu {
-  flex-shrink: 0;
+/* --- Outpost Network Dropdown Menu in Header Nav --- */
+body>header>nav ul li:has(.outpost-menu) {
+  display: inline-flex;
+  align-items: center;
+}
+
+body>header>nav ul li .outpost-menu summary.outpost-menu-button {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--theme-link-color);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+body>header>nav ul li .outpost-menu summary.outpost-menu-button:hover,
+body>header>nav ul li .outpost-menu[open] summary.outpost-menu-button {
+  color: var(--theme-link-color);
+  border-color: var(--theme-border-color);
+  background: var(--theme-highlighted-bg-color);
 }
 
 .outpost-menu {
   position: relative;
   display: inline-block;
-  font-family: var(--theme-font-family-mono, monospace);
   font-size: 13px;
 }
 
@@ -318,7 +340,7 @@ body>header>nav .main-nav-top .outpost-menu {
   top: calc(100% + 6px);
   right: 0;
   width: 260px;
-  text-align: left;
+  text-align: left !important;
   background-color: var(--theme-highlighted-bg-color, #221f30);
   border: 1px solid var(--theme-border-color);
   border-radius: 6px;
@@ -337,7 +359,7 @@ body>header>nav .main-nav-top .outpost-menu {
   padding: 6px 8px 4px;
   border-bottom: 1px solid color-mix(in srgb, var(--theme-border-color) 40%, transparent);
   margin-bottom: 4px;
-  text-align: left;
+  text-align: left !important;
 }
 
 .outpost-menu .outpost-list {
@@ -347,19 +369,19 @@ body>header>nav .main-nav-top .outpost-menu {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  text-align: left;
+  text-align: left !important;
 }
 
 .outpost-menu .outpost-item {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
   gap: 10px;
   padding: 6px 8px;
   border-radius: 4px;
   text-decoration: none;
   color: var(--theme-text-color);
-  text-align: left;
+  text-align: left !important;
   border-left: 2px solid transparent;
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
@@ -382,10 +404,10 @@ body>header>nav .main-nav-top .outpost-menu {
 }
 
 .outpost-menu .outpost-item-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  text-align: left !important;
   line-height: 1.25;
 }
 
@@ -393,7 +415,7 @@ body>header>nav .main-nav-top .outpost-menu {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--theme-text-color);
-  text-align: left;
+  text-align: left !important;
 }
 
 .outpost-menu .outpost-item.active .outpost-item-title {
@@ -403,5 +425,5 @@ body>header>nav .main-nav-top .outpost-menu {
 .outpost-menu .outpost-item-desc {
   font-size: 10.5px;
   color: color-mix(in srgb, var(--theme-text-color) 60%, transparent);
-  text-align: left;
+  text-align: left !important;
 }

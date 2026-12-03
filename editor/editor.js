@@ -615,6 +615,9 @@ export class BlogEditor extends LitElement {
     this.rawMarkdownContent = '';
     this.isEditingLink = false;
     this.linkUrl = '';
+    this.isBubbleDismissed = false;
+    this.lastSelFrom = null;
+    this.lastSelTo = null;
     this.autosaveTimer = null;
     this.autosaveDelayMs = 2000;
     const savedAuto = localStorage.getItem('easy-blog-oven-autosave');
@@ -646,6 +649,13 @@ export class BlogEditor extends LitElement {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         this.openLinkEdit();
+      }
+      if (e.key === 'Escape') {
+        const bubble = this.querySelector('#bubble-menu');
+        if (bubble && bubble.style.display !== 'none') {
+          e.preventDefault();
+          this.dismissBubbleMenu();
+        }
       }
     });
 
@@ -707,17 +717,6 @@ export class BlogEditor extends LitElement {
             const link = event.target.closest('a');
             if (link) {
               event.preventDefault();
-              event.stopPropagation();
-
-              const pos = view.posAtDOM(link, 0);
-              this.editor.chain().focus().setTextSelection(pos).extendMarkRange('link').run();
-              this.linkUrl = link.getAttribute('href') || '';
-              this.isEditingLink = false;
-              this.requestUpdate();
-              setTimeout(() => {
-                this.updateBubbleMenu();
-              }, 20);
-              return true;
             }
             return false;
           },
@@ -753,8 +752,16 @@ export class BlogEditor extends LitElement {
         this.scheduleAutosave();
       },
       onSelectionUpdate: () => {
-        if (this.editor.isActive('link')) {
-          this.linkUrl = this.editor.getAttributes('link').href || '';
+        if (this.editor) {
+          const sel = this.editor.state.selection;
+          if (sel.from !== this.lastSelFrom || sel.to !== this.lastSelTo) {
+            this.isBubbleDismissed = false;
+            this.lastSelFrom = sel.from;
+            this.lastSelTo = sel.to;
+          }
+          if (this.editor.isActive('link')) {
+            this.linkUrl = this.editor.getAttributes('link').href || '';
+          }
         }
         this.requestUpdate();
         setTimeout(() => this.updateBubbleMenu(), 10);
@@ -854,11 +861,15 @@ export class BlogEditor extends LitElement {
     const bubble = this.querySelector('#bubble-menu');
     if (!bubble || !this.editor || this.mode !== 'visual') return;
 
-    const { from, to, empty } = this.editor.state.selection;
-    const isLink = this.editor.isActive('link');
+    if (this.isBubbleDismissed) {
+      bubble.style.display = 'none';
+      return;
+    }
 
-    // Show menu if text is selected, or currently editing a link, or caret is on a link
-    const shouldShow = !empty || isLink || this.isEditingLink;
+    const { from, to, empty } = this.editor.state.selection;
+
+    // Show menu if text is selected, or currently editing a link
+    const shouldShow = !empty || this.isEditingLink;
 
     if (!shouldShow) {
       bubble.style.display = 'none';
@@ -1143,7 +1154,14 @@ export class BlogEditor extends LitElement {
   }
 
   openLinkEdit() {
-    this.linkUrl = this.editor.getAttributes('link').href || '';
+    if (!this.editor) return;
+    this.isBubbleDismissed = false;
+    if (this.editor.isActive('link')) {
+      this.editor.chain().focus().extendMarkRange('link').run();
+      this.linkUrl = this.editor.getAttributes('link').href || '';
+    } else {
+      this.linkUrl = '';
+    }
     this.isEditingLink = true;
     this.requestUpdate();
     setTimeout(() => {
@@ -1156,10 +1174,17 @@ export class BlogEditor extends LitElement {
     }, 30);
   }
 
-  cancelLinkEdit() {
+  dismissBubbleMenu() {
+    this.isBubbleDismissed = true;
     this.isEditingLink = false;
+    const bubble = this.querySelector('#bubble-menu');
+    if (bubble) bubble.style.display = 'none';
+    if (this.editor) this.editor.commands.focus();
     this.requestUpdate();
-    setTimeout(() => this.updateBubbleMenu(), 10);
+  }
+
+  cancelLinkEdit() {
+    this.dismissBubbleMenu();
   }
 
   setLink() {
@@ -1256,7 +1281,11 @@ export class BlogEditor extends LitElement {
                     @input=${e => (this.linkUrl = e.target.value)}
                     @keydown=${e => {
                       if (e.key === 'Enter') this.setLink();
-                      if (e.key === 'Escape') this.cancelLinkEdit();
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.dismissBubbleMenu();
+                      }
                     }}
                     placeholder="https://..."
                   />
