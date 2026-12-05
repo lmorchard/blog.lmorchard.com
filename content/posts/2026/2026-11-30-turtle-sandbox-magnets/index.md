@@ -1,7 +1,7 @@
 ---
 title: "Giving a Turtle Magnetic Attraction"
 date: 2026-11-30 12:00:00 -0800
-draft: true
+draft: false
 thumbnail: "1219626d2a89.jpg"
 tags:
   - 3dprinting
