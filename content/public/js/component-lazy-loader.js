@@ -6,10 +6,13 @@ const LAZY_LOAD_COMPONENT_SELECTORS = [
   "lazy-load-observer",
   "youtube-embed",
   "mermaid-diagram",
+  "stl-viewer",
 ];
 
 export async function init() {
-  let observer = new IntersectionObserver(handleIntersections);
+  let observer = new IntersectionObserver(handleIntersections, {
+    rootMargin: "400px 0px",
+  });
   for (let selector of LAZY_LOAD_COMPONENT_SELECTORS) {
     const els = document.querySelectorAll(selector);
     for (let el of els) observer.observe(el);

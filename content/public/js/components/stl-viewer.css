@@ -1,0 +1,296 @@
+stl-viewer {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  container-type: inline-size;
+  margin: 1.5em 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #181a1f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #e0e0e0;
+  user-select: none;
+}
+
+stl-viewer .stl-stage {
+  position: relative;
+  width: 100%;
+  height: 380px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+stl-viewer .stl-stage:active {
+  cursor: grabbing;
+}
+
+stl-viewer canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+stl-viewer .stl-toolbar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: calc(100% - 16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: rgba(24, 26, 31, 0.88);
+  backdrop-filter: blur(8px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: auto;
+  z-index: 2;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+stl-viewer .stl-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 1px;
+}
+
+stl-viewer .stl-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+stl-viewer .stl-dims {
+  font-size: 0.68rem;
+  color: #9aa0a6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.1;
+}
+
+stl-viewer .stl-controls {
+  position: absolute;
+  top: 54px;
+  right: 8px;
+  left: auto;
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  pointer-events: auto;
+  background: rgba(24, 26, 31, 0.88);
+  backdrop-filter: blur(8px);
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  z-index: 3;
+  box-sizing: border-box;
+}
+
+stl-viewer .stl-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ccc;
+  padding: 2px 0;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  cursor: pointer;
+  height: 24px;
+  width: 100%;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+stl-viewer .stl-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+stl-viewer .stl-btn.active {
+  background: rgba(46, 196, 182, 0.22);
+  border-color: #2ec4b6;
+  color: #2ec4b6;
+}
+
+stl-viewer .stl-download-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ccc;
+  padding: 2px 0;
+  width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  padding-top: 3px;
+}
+
+stl-viewer .stl-download-btn:hover {
+  color: #2ec4b6;
+  border-color: #2ec4b6;
+  background: rgba(46, 196, 182, 0.15);
+}
+
+stl-viewer .stl-slice-controls {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  width: calc(100% - 16px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  background: rgba(24, 26, 31, 0.88);
+  backdrop-filter: blur(8px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: auto;
+  z-index: 2;
+  min-width: 0;
+}
+
+stl-viewer .stl-pogo-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #ccc;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+stl-viewer .stl-pogo-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+stl-viewer .stl-pogo-btn.active {
+  border-color: #2ec4b6;
+  color: #2ec4b6;
+  background: rgba(46, 196, 182, 0.2);
+}
+
+stl-viewer .stl-slice-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+stl-viewer .stl-slice-slider {
+  flex: 1 1 0;
+  min-width: 0 !important;
+  width: 100%;
+  height: 14px;
+  accent-color: #2ec4b6;
+  cursor: pointer;
+  margin: 0;
+}
+
+stl-viewer .stl-slice-val {
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: #2ec4b6;
+  white-space: nowrap;
+  min-width: 66px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+@container (max-width: 420px) {
+  stl-viewer .stl-hint {
+    display: none;
+  }
+}
+
+@container (max-width: 320px) {
+  stl-viewer .stl-slice-label {
+    display: none;
+  }
+  stl-viewer .stl-btn {
+    padding: 2px 5px;
+    font-size: 0.68rem;
+    height: 22px;
+  }
+  stl-viewer .stl-slice-controls {
+    gap: 4px;
+    padding: 3px 6px;
+  }
+  stl-viewer .stl-slice-val {
+    font-size: 0.65rem;
+    min-width: 50px;
+  }
+}
+
+@media (max-width: 480px) {
+  stl-viewer .stl-hint {
+    display: none;
+  }
+}
+
+stl-viewer .stl-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(24, 26, 31, 0.9);
+  color: #aaa;
+  font-size: 0.85rem;
+  z-index: 3;
+  transition: opacity 0.25s ease;
+}
+
+stl-viewer .stl-loading.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+stl-viewer .stl-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: #2ec4b6;
+  border-radius: 50%;
+  animation: stl-spin 0.8s linear infinite;
+  margin-bottom: 8px;
+}
+
+@keyframes stl-spin {
+  to { transform: rotate(360deg); }
+}
