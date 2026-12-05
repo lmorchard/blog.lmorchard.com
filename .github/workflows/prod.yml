@@ -3,6 +3,8 @@ name: Production deploy to Amazon S3
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'editor/**'
 
 jobs:
   build:
