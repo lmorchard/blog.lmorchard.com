@@ -345,9 +345,28 @@ body.editor-body {
 /* Breakout elements: wide figures and code blocks */
 .ProseMirror.content-grid > .wide,
 .ProseMirror.content-grid > .fullwidth,
-.ProseMirror.content-grid > .image-figure-widget.wide {
+.ProseMirror.content-grid > .image-figure-widget.wide,
+.ProseMirror.content-grid > .raw-html-rendered-block.wide,
+.ProseMirror.content-grid > .raw-html-rendered-block:has(.wide) {
   grid-column-start: medium-start;
   grid-column-end: medium-end;
+}
+
+.raw-html-rendered-block {
+  margin: 1.5em 0;
+  position: relative;
+}
+
+.raw-html-comment-badge {
+  display: block;
+  font-family: var(--theme-font-family-mono, monospace);
+  font-size: 0.8rem;
+  color: var(--theme-text-muted, #888);
+  background: var(--theme-highlighted-bg-color, rgba(0, 0, 0, 0.04));
+  border: 1px dashed var(--theme-border-color, #aaa);
+  border-radius: 4px;
+  padding: 0.4rem 0.75rem;
+  user-select: none;
 }
 
 .ProseMirror.content-grid > .code-figure-widget {

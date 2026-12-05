@@ -35,17 +35,8 @@ export const FoldBlock = Node.create({
   addStorage() {
     return {
       markdown: {
-        parser: {
-          match: node => node.type === 'html' && node.value.trim() === '<!--more-->',
-          apply: (state, node, type) => {
-            state.addNode(type);
-          },
-        },
-        serializer: {
-          match: node => node.type.name === this.name,
-          apply: (state, node) => {
-            state.write('<!--more-->\n\n');
-          },
+        serialize(state, node) {
+          state.write('<!--more-->\n\n');
         },
       },
     };
@@ -175,33 +166,11 @@ export const CodeFigureBlock = Node.create({
   addStorage() {
     return {
       markdown: {
-        parser: {
-          match: node => {
-            if (node.type !== 'html') return false;
-            return node.value.includes('class="code-block"') || node.value.includes('<figure');
-          },
-          apply: (state, node, type) => {
-            const doc = new DOMParser().parseFromString(node.value, 'text/html');
-            const figure = doc.querySelector('figure.code-block') || doc.querySelector('figure');
-            if (figure) {
-              const caption = figure.querySelector('figcaption')?.textContent || '';
-              const codeEl = figure.querySelector('code');
-              const preEl = figure.querySelector('pre');
-              const langMatch = codeEl?.className?.match(/language-(\w+)/);
-              const lang = langMatch ? langMatch[1] : 'text';
-              const code = (codeEl || preEl)?.textContent || '';
-              state.addNode(type, { caption, lang, code });
-            }
-          },
-        },
-        serializer: {
-          match: node => node.type.name === this.name,
-          apply: (state, node) => {
-            const caption = node.attrs.caption ? `  <figcaption>${node.attrs.caption}</figcaption>\n` : '';
-            const langClass = node.attrs.lang ? ` class="language-${node.attrs.lang}"` : '';
-            const htmlStr = `<figure class="code-block">\n${caption}  <pre><code${langClass}>${node.attrs.code}</code></pre>\n</figure>\n\n`;
-            state.write(htmlStr);
-          },
+        serialize(state, node) {
+          const caption = node.attrs.caption ? `  <figcaption>${node.attrs.caption}</figcaption>\n` : '';
+          const langClass = node.attrs.lang ? ` class="language-${node.attrs.lang}"` : '';
+          const htmlStr = `<figure class="code-block">\n${caption}  <pre><code${langClass}>${node.attrs.code}</code></pre>\n</figure>\n\n`;
+          state.write(htmlStr);
         },
       },
     };
@@ -228,9 +197,16 @@ export const ImageFigureBlock = Node.create({
     return [
       {
         tag: 'figure',
+        priority: 55,
         getAttrs: el => {
           if (typeof el === 'string') return false;
           if (el.classList.contains('code-block')) return false;
+          // Do not match if the figure contains custom web components, iframes, or non-image media
+          const hasCustomOrEmbed = Array.from(el.querySelectorAll('*')).some(c =>
+            c.tagName.includes('-') || ['IFRAME', 'VIDEO', 'AUDIO', 'SCRIPT', 'STYLE'].includes(c.tagName.toUpperCase())
+          );
+          if (hasCustomOrEmbed) return false;
+
           const img = el.querySelector('img');
           if (!img) return false;
 
@@ -243,6 +219,7 @@ export const ImageFigureBlock = Node.create({
       },
       {
         tag: 'img',
+        priority: 50,
         getAttrs: el => {
           if (typeof el === 'string') return false;
           const src = el.getAttribute('src') || '';
@@ -466,55 +443,23 @@ export const ImageFigureBlock = Node.create({
   addStorage() {
     return {
       markdown: {
-        parser: {
-          match: node => {
-            if (node.type === 'image') return true;
-            if (node.type === 'html' || node.type === 'html_block') {
-              return node.value.includes('<img') && node.value.includes('<figure');
-            }
-            return false;
-          },
-          apply: (state, node, type) => {
-            if (node.type === 'image') {
-              state.addNode(type, {
-                src: node.url || '',
-                alt: node.alt || '',
-                caption: '',
-                wide: false,
-              });
-              return;
-            }
-            const doc = new DOMParser().parseFromString(node.value, 'text/html');
-            const fig = doc.querySelector('figure');
-            const img = fig?.querySelector('img') || doc.querySelector('img');
-            if (img) {
-              const src = img.getAttribute('src') || '';
-              const alt = img.getAttribute('alt') || '';
-              const caption = fig?.querySelector('figcaption')?.innerHTML || '';
-              const wide = fig?.classList.contains('wide') || false;
-              state.addNode(type, { src, alt, caption, wide });
-            }
-          },
-        },
-        serializer: {
-          match: node => node.type.name === this.name,
-          apply: (state, node) => {
-            const wideClass = node.attrs.wide ? ' class="wide"' : '';
-            const caption = node.attrs.caption ? `\n<figcaption>${node.attrs.caption}</figcaption>\n` : '\n';
-            const htmlStr = `<figure${wideClass}>\n\n![${node.attrs.alt || ''}](${node.attrs.src})${caption}</figure>\n\n`;
-            state.write(htmlStr);
-          },
+        serialize(state, node) {
+          const wideClass = node.attrs.wide ? ' class="wide"' : '';
+          const caption = node.attrs.caption ? `\n<figcaption>${node.attrs.caption}</figcaption>\n` : '\n';
+          const htmlStr = `<figure${wideClass}>\n\n![${node.attrs.alt || ''}](${node.attrs.src})${caption}</figure>\n\n`;
+          state.write(htmlStr);
         },
       },
     };
   },
 });
 
-// 4. Raw HTML Block (preserves <nav>, embeds, and unhandled HTML)
+// 4. Raw HTML Block (preserves <nav>, embeds, web components, comments, and unhandled HTML)
 export const RawHtmlBlock = Node.create({
   name: 'rawHtml',
   group: 'block',
   atom: true,
+  priority: 30,
 
   addAttributes() {
     return {
@@ -526,20 +471,85 @@ export const RawHtmlBlock = Node.create({
     return [
       {
         tag: 'div[data-raw-html]',
-        getAttrs: el => ({ html: el.getAttribute('data-raw-html') }),
+        priority: 100,
+        getAttrs: el => {
+          const raw = el.getAttribute('data-raw-html');
+          try {
+            return { html: decodeURIComponent(raw) };
+          } catch (_) {
+            return { html: raw || '' };
+          }
+        },
+      },
+      {
+        tag: 'nav, iframe, script, style, video, audio, details, aside, section, article, header, footer',
+        priority: 40,
+        getAttrs: el => ({ html: el.outerHTML }),
+      },
+      {
+        tag: 'figure',
+        priority: 40,
+        getAttrs: el => {
+          if (typeof el === 'string' || !el.tagName) return false;
+          if (el.classList.contains('code-block')) return false;
+          const hasCustomOrEmbed = Array.from(el.querySelectorAll('*')).some(c =>
+            c.tagName.includes('-') || ['IFRAME', 'VIDEO', 'AUDIO', 'SCRIPT', 'STYLE'].includes(c.tagName.toUpperCase())
+          );
+          if (!hasCustomOrEmbed && el.querySelector('img')) return false;
+          return { html: el.outerHTML };
+        },
+      },
+      {
+        tag: 'div',
+        priority: 35,
+        getAttrs: el => {
+          if (typeof el === 'string' || !el.tagName) return false;
+          if (el.getAttribute('data-block-type') === 'fold') return false;
+          if (el.hasAttribute('data-raw-html')) return false;
+          if (el.className || el.getAttribute('style') || el.id) {
+            return { html: el.outerHTML };
+          }
+          return false;
+        },
+      },
+      {
+        tag: 'stl-viewer, image-gallery, youtube-embed, rotating-tagline, vector-avatar, mermaid-diagram',
+        priority: 40,
+        getAttrs: el => ({ html: el.outerHTML }),
       },
     ];
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ['div', { 'data-raw-html': HTMLAttributes.html, class: 'raw-html-widget' }, HTMLAttributes.html];
+    return ['div', { 'data-raw-html': encodeURIComponent(HTMLAttributes.html), class: 'raw-html-widget' }, HTMLAttributes.html];
   },
 
   addNodeView() {
     return ({ node }) => {
       const el = document.createElement('div');
-      el.className = 'raw-html-rendered-block';
-      el.innerHTML = node.attrs.html || '';
+      const htmlContent = node.attrs.html || '';
+      const trimmed = htmlContent.trim();
+
+      if (trimmed.startsWith('<!--') && trimmed.endsWith('-->')) {
+        el.className = 'raw-html-rendered-block raw-html-comment-badge';
+        el.textContent = trimmed;
+      } else {
+        el.className = 'raw-html-rendered-block';
+        el.innerHTML = htmlContent;
+        if (htmlContent.includes('class="wide"') || htmlContent.includes("class='wide'")) {
+          el.classList.add('wide');
+        }
+
+        // Lazy-load or initialize any known first-party web components inside
+        const customNodes = el.querySelectorAll('stl-viewer, youtube-embed, image-gallery, mermaid-diagram');
+        for (const customNode of customNodes) {
+          const name = customNode.tagName.toLowerCase();
+          import(`/public/js/components/${name}.js`).catch(() => {
+            import(`/js/components/${name}.js`).catch(() => {});
+          });
+        }
+      }
+
       return { dom: el };
     };
   },
@@ -547,24 +557,87 @@ export const RawHtmlBlock = Node.create({
   addStorage() {
     return {
       markdown: {
-        parser: {
-          match: node => {
-            if (node.type !== 'html' && node.type !== 'html_block') return false;
-            const val = node.value.trim();
-            if (val === '<!--more-->') return false;
-            if (val.includes('code-block')) return false;
-            if (val.includes('<img') && val.includes('<figure')) return false;
-            return true;
+        parse: {
+          setup(md) {
+            const defaultHtmlBlock = md.renderer.rules.html_block || ((tokens, idx) => tokens[idx].content);
+            md.renderer.rules.html_block = (tokens, idx, options, env, self) => {
+              const raw = tokens[idx].content;
+              const trimmed = raw.trim();
+
+              if (trimmed === '<!--more-->') {
+                return '<div data-block-type="fold"></div>\n';
+              }
+
+              if (trimmed.includes('class="code-block"')) {
+                return defaultHtmlBlock(tokens, idx, options, env, self);
+              }
+
+              // Allow unclosed figure opening tags (or closing figure tags) to pass through to default HTML rendering
+              // so that <figure>\n\n![alt](src)\n<figcaption>...</figcaption>\n</figure> pairs correctly!
+              if ((trimmed.startsWith('<figure') && !trimmed.includes('</figure>')) || trimmed === '</figure>' || trimmed.endsWith('</figure>')) {
+                // If it's a figure that contains custom components/embeds (like <figure class="wide"><stl-viewer>...</figure>),
+                // we DO want to encode it into data-raw-html!
+                if (
+                  trimmed.includes('</figure>') &&
+                  (trimmed.includes('<stl-viewer') ||
+                    trimmed.includes('<iframe') ||
+                    trimmed.includes('<video') ||
+                    trimmed.includes('<audio') ||
+                    trimmed.includes('<div') ||
+                    trimmed.includes('<script') ||
+                    trimmed.includes('<style') ||
+                    trimmed.includes('<image-gallery'))
+                ) {
+                  return `<div data-raw-html="${encodeURIComponent(raw)}"></div>\n`;
+                }
+                return defaultHtmlBlock(tokens, idx, options, env, self);
+              }
+
+              return `<div data-raw-html="${encodeURIComponent(raw)}"></div>\n`;
+            };
           },
-          apply: (state, node, type) => {
-            state.addNode(type, { html: node.value });
+          updateDOM(body) {
+            // 1. Comments
+            const walker = body.ownerDocument.createTreeWalker(body, 128 /* SHOW_COMMENT */);
+            const comments = [];
+            while (walker.nextNode()) {
+              comments.push(walker.currentNode);
+            }
+            for (const comment of comments) {
+              const val = (comment.nodeValue || '').trim();
+              if (val === 'more') {
+                const placeholder = body.ownerDocument.createElement('div');
+                placeholder.setAttribute('data-block-type', 'fold');
+                comment.parentNode.replaceChild(placeholder, comment);
+              } else {
+                const placeholder = body.ownerDocument.createElement('div');
+                placeholder.setAttribute('data-raw-html', encodeURIComponent(`<!--${comment.nodeValue}-->`));
+                comment.parentNode.replaceChild(placeholder, comment);
+              }
+            }
+
+            // 2. Custom web components & arbitrary HTML containers not already inside a data-raw-html
+            const customEls = Array.from(body.querySelectorAll('*')).filter(el => {
+              const tag = el.tagName.toUpperCase();
+              return (
+                el.tagName.includes('-') ||
+                ['NAV', 'IFRAME', 'SCRIPT', 'STYLE', 'VIDEO', 'AUDIO', 'DETAILS'].includes(tag) ||
+                (tag === 'FIGURE' && !el.classList.contains('code-block') && !el.classList.contains('image-figure') && !el.querySelector('img'))
+              );
+            });
+
+            for (const el of customEls) {
+              if (el.closest('[data-raw-html]') || (el.parentElement && el.parentElement.tagName.includes('-'))) {
+                continue;
+              }
+              const div = body.ownerDocument.createElement('div');
+              div.setAttribute('data-raw-html', encodeURIComponent(el.outerHTML));
+              el.parentNode.replaceChild(div, el);
+            }
           },
         },
-        serializer: {
-          match: node => node.type.name === this.name,
-          apply: (state, node) => {
-            state.write(node.attrs.html.trim() + '\n\n');
-          },
+        serialize(state, node) {
+          state.write(node.attrs.html.trim() + '\n\n');
         },
       },
     };
