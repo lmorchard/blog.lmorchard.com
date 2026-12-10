@@ -50,13 +50,23 @@
   grid-row: span 7;
 }
 
-.content-grid>aside {
+.content-grid>aside:not(.pullquote) {
   grid-column-start: main-end;
   grid-column-end: wide-end;
   font-size: 0.85em;
   line-height: calc(var(--theme-line-height) * 0.85);
   align-self: start;
   grid-row: span 7;
+}
+
+.content-grid > .pullquote-flow {
+  grid-column: main;
+}
+
+.content-grid > .pullquote-flow::after {
+  content: "";
+  display: block;
+  clear: both;
 }
 
 .content-grid>.preside, .content-grid>.left {

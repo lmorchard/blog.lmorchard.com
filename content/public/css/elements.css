@@ -83,6 +83,87 @@ aside > figure {
   border: none;
 }
 
+/* Editorial magazine-style pull quotes.
+   Mobile / narrow viewports: rendered inline as a block between paragraphs.
+   Desktop (>=1200px) inside .pullquote-flow: floated right (or left) and pulled
+   out across the sheet edge so half intrudes into the prose while the other
+   half hangs over the patterned margin. */
+.pullquote {
+  box-sizing: border-box;
+  margin: 1.5em 0;
+  padding: 0.9em 1.1em;
+  border-top: 2px solid color-mix(in srgb, var(--theme-border-color) 60%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--theme-border-color) 60%, transparent);
+  background-color: var(--theme-background-color);
+  font-size: 1.25em;
+  line-height: 1.4;
+  font-style: italic;
+  color: var(--theme-text-color);
+}
+
+.pullquote p {
+  margin: 0;
+  max-width: none;
+}
+
+.pullquote p + p {
+  margin-top: 0.6em;
+}
+
+.pullquote blockquote {
+  margin: 0;
+  padding: 0;
+  border-left: none;
+  font-style: inherit;
+  line-height: inherit;
+}
+
+.pullquote cite {
+  display: block;
+  margin-top: 0.6em;
+  font-size: 0.72em;
+  font-style: normal;
+  font-family: var(--theme-font-family-mono, monospace);
+  color: var(--theme-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.pullquote cite::before {
+  content: "— ";
+}
+
+@media (min-width: 1200px) {
+  .pullquote {
+    float: right;
+    clear: right;
+    width: 16em;
+    max-width: none;
+    font-size: 1.35em;
+    line-height: 1.38;
+    margin: 0.35em -8em 1em 1.75em;
+    padding: 0.9em 1.1em;
+    border-top: 2px solid color-mix(in srgb, var(--theme-border-color) 65%, transparent);
+    border-bottom: 2px solid color-mix(in srgb, var(--theme-border-color) 65%, transparent);
+    box-shadow: var(--surface-shadow-sm);
+  }
+
+  .pullquote.left {
+    float: left;
+    clear: left;
+    margin: 0.35em 1.75em 1em -8em;
+  }
+
+  /* If a pullquote is placed directly inside .content-grid without a
+     .pullquote-flow wrapper (e.g. legacy posts), still span out cleanly. */
+  .content-grid > .pullquote {
+    float: none;
+    width: auto;
+    max-width: 70ch;
+    margin: 1.5em 0;
+    box-shadow: none;
+  }
+}
+
 hr {
   width: 100%;
   height: 1px;

@@ -3,6 +3,7 @@ package post
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -136,5 +137,54 @@ func TestPostLinking(t *testing.T) {
 	// Oldest (p1): prev should be empty, next should be Middle (p2)
 	if p1.PrevPostTitle != "" || p1.NextPostTitle != "Middle" {
 		t.Errorf("p1 link error: prev=%q, next=%q", p1.PrevPostTitle, p1.NextPostTitle)
+	}
+}
+
+func TestPullquoteFlowWrapping(t *testing.T) {
+	tmpDir := t.TempDir()
+	postFile := filepath.Join(tmpDir, "2026-11-27-pullquote-test.md")
+	content := `---
+title: Pullquote Test
+---
+
+Intro paragraph.
+
+<aside class="pullquote">
+
+> *"A striking pull quote."*
+
+</aside>
+
+Paragraph one after quote.
+
+Paragraph two after quote.
+
+## Next Section
+
+Should stay outside flow wrapper.
+`
+	if err := os.WriteFile(postFile, []byte(content), 0644); err != nil {
+		t.Fatalf("failed to write test file: %v", err)
+	}
+
+	posts, err := ParsePostFile(postFile, "https://example.com")
+	if err != nil {
+		t.Fatalf("ParsePostFile failed: %v", err)
+	}
+	if len(posts) != 1 {
+		t.Fatalf("expected 1 post, got %d", len(posts))
+	}
+
+	html := posts[0].HTML
+	if !strings.Contains(html, `<div class="pullquote-flow"><aside class="pullquote">`) {
+		t.Fatalf("expected .pullquote-flow wrapper around pullquote, got:\n%s", html)
+	}
+	if !strings.Contains(html, `Paragraph two after quote.</p></div>`) && !strings.Contains(html, "Paragraph two after quote.</p>\n</div>") {
+		t.Fatalf("expected following prose paragraphs inside .pullquote-flow, got:\n%s", html)
+	}
+	idxClose := strings.Index(html, "</div>")
+	idxHeading := strings.Index(html, `<h2 id="next-section"`)
+	if idxClose == -1 || idxHeading == -1 || idxClose > idxHeading {
+		t.Fatalf("expected .pullquote-flow to close before next heading, got:\n%s", html)
 	}
 }

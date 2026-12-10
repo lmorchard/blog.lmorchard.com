@@ -234,6 +234,15 @@ func parseSinglePost(data string, filePath string, baseurl string, extraAttrs ma
 
 	postPath := fmt.Sprintf("%04d/%02d/%02d/%s", postDate.Year(), postDate.Month(), postDate.Day(), slug)
 
+	// Expand server-side custom elements (shortcodes) such as <pull-quote>
+	if err := DefaultComponentRegistry.Process(doc, ComponentContext{
+		BaseURL:  baseurl,
+		PostPath: postPath,
+		FilePath: filePath,
+	}); err != nil {
+		return nil, fmt.Errorf("component processing error on %s: %w", filePath, err)
+	}
+
 	// Extract or determine tags
 	tags := normalizeTags(fm.Tags)
 	if extraAttrs != nil {
