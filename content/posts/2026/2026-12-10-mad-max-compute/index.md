@@ -105,7 +105,7 @@ The trick is that giving an agent access to a fleet doesn't have to mean handing
 
 Instead of forcing daemons and cluster agents onto these machines, I borrowed an idea from [Ansible](https://www.ansible.com/): **agentless orchestration driven purely over SSH.**
 
-I built a `scavenger` skill for my agent with a few strict rules:
+I built [a `scavenger` skill](https://github.com/lmorchard/decafclaw/tree/main/contrib/skills/scavenger) for my agent with a few strict rules:
 
 First, **zero background daemons**. No Kubernetes kubelets, no persistent runner processes. If a machine is awake, OpenSSH is all it needs.
 
@@ -185,3 +185,5 @@ There's a freedom in not needing anyone's permission to keep your stuff working.
 I still think, when the speculative fog eventually burns off, what remains won't be the companies burning investor money on cloud API markups. It will be tinkerers running open-weight models and autonomous tools across whatever hardware they can scrounge up.
 
 With a little thoughtful plumbing, some basic SSH hygiene, and respect for the quirks of each machine, I can turn a basement shelf of rescue silicon into a personal compute engine that costs pennies of electricity and answers only to me. The RAM is fine where it is.
+
+If you want to try it on your own hoard, the [skill and its enrollment docs](https://github.com/lmorchard/decafclaw/tree/main/contrib/skills/scavenger) are in the DecafClaw repo.
