@@ -1,11 +1,12 @@
 /* The 10 PRINT maze background and the "sheet" the prose sits on.
 
-   The tile arrives as --maze-image from js/components/maze-background.js with
-   --pattern-ink already baked into its stroke, so that component is also
-   responsible for rebuilding it on a theme change. It used to arrive as a mask
-   that CSS filled with --pattern-ink, which needed no JS for theming but cost
-   Firefox two thirds of every scrolled frame; see the measurements at the top
-   of maze-background.js.
+   The pattern is rendered into document-positioned horizontal canvas strips
+   inside <maze-background> (js/components/maze-background.js), each a few
+   hundred pixels tall and lazily drawn as it enters the viewport. Using
+   chunked strips rather than one full-document layer avoids browser
+   picture-cache surface limits on long posts (where a single 10,000px+ layer
+   stops rendering partway down), while keeping scroll composited natively by
+   the browser with zero per-frame JS scroll work.
 
    The pattern fills the page OUTSIDE the `main` grid column. That is the point
    of the feature rather than decoration: the grid reserves 3fr of gutter on each
@@ -26,34 +27,35 @@ body {
   background-color: transparent;
 }
 
-/* REQUIRED, not cosmetic. Without it html is static, so html::before has no
-   positioned ancestor and resolves `inset: 0` against the INITIAL CONTAINING
-   BLOCK — whose height is the VIEWPORT. The document is then left unpatterned
-   below the first screenful (measured during design: a 1050px layer on a 5411px
-   document). Making html positioned resolves inset against its padding box,
-   i.e. the full document height.
+/* REQUIRED, not cosmetic. Without it html is static, so the strip canvases
+   have no positioned ancestor and resolve against the INITIAL CONTAINING
+   BLOCK — whose height is the VIEWPORT. Making html positioned resolves them
+   against its padding box, i.e. the full document height (and min-height: 100%
+   covers short pages down to the bottom of the viewport).
 
    Safe here: the only absolutely-positioned descendant that could have relied on
    the initial containing block is `article > nav.table-of-contents li::before`,
    which resolves against its `li` (article.css sets position: relative on it). */
 html.maze-ready {
   position: relative;
+  min-height: 100%;
 }
 
-html.maze-ready::before {
-  content: "";
-  /* absolute, NOT fixed: the browser then scrolls the layer with the document.
-     Fixed pins it to the viewport, so content slides over a stationary texture,
-     which reads as broken. */
+/* display: contents avoids creating a single full-document box or stacking
+   context with overflow: hidden — on Retina displays, a ~11,000px+ clipped
+   stacking context still hits Firefox WebRender's picture-cache surface limit
+   near the bottom of long posts. Instead, each 384px <canvas> strip sits
+   independently in the root stacking context at z-index: -2. */
+html.maze-ready maze-background {
+  display: contents;
+}
+
+html.maze-ready maze-background canvas {
   position: absolute;
-  inset: 0;
+  left: 0;
   z-index: -2; /* below the sheet at -1, above html's background-color */
   pointer-events: none;
-
-  background-image: var(--maze-image);
-  background-repeat: repeat;
-  background-size: var(--maze-tile) var(--maze-tile);
-  background-position: 0 0;
+  display: block;
 }
 
 /* The sheet: an opaque centred column over the pattern, holding the prose.
