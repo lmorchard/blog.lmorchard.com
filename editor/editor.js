@@ -684,6 +684,7 @@ export class BlogEditor extends LitElement {
     this.loading = false;
     this.errorMessage = '';
     this.editor = null;
+    this._editorWindowHandlers = null;
     this.mode = 'visual';
     this.rawMarkdownContent = '';
     this.isEditingLink = false;
@@ -772,12 +773,31 @@ export class BlogEditor extends LitElement {
   }
 
   updated() {
+    // #71: after a mode switch Lit may have mounted a fresh #editor-target.
+    // A ProseMirror instance cannot be rebound to a new element, so remount
+    // when the visual canvas is live but no instance is attached to it.
+    if (this.mode === 'visual' && !this.editor) {
+      this.mountEditor();
+      // Seed the freshly-mounted instance from the raw buffer (round-trip back
+      // from Raw Markdown mode, or any remount).
+      if (this.editor && this.rawMarkdownContent) {
+        this.parseAndSetContent(this.rawMarkdownContent);
+      }
+    } else if (this.mode === 'markdown' && this.editor) {
+      // Canvas was replaced by the raw textarea; drop the orphaned instance.
+      this.destroyEditor();
+    }
     this.updateBubbleMenu();
   }
 
   initEditor() {
+    this.mountEditor();
+  }
+
+  mountEditor() {
     const container = this.querySelector('#editor-target');
     if (!container) return;
+    if (this.editor) return; // already mounted
 
     this.editor = new Editor({
       element: container,
@@ -819,6 +839,9 @@ export class BlogEditor extends LitElement {
       ],
       content: '',
       onUpdate: () => {
+        // Ignore programmatic content seeding (e.g. parseAndSetContent on
+        // remount) so a mode round-trip doesn't spuriously mark the doc dirty.
+        if (this._seeding) return;
         this.isDirty = true;
         this.status = 'Unsaved changes';
         this.requestUpdate();
@@ -849,23 +872,23 @@ export class BlogEditor extends LitElement {
       setTimeout(() => this.updateBubbleMenu(), 20);
     });
 
-    // Drag-and-drop image upload
-    window.addEventListener('dragover', e => {
+    // Drag-and-drop image upload (registered on window; tracked so destroyEditor can remove them)
+    const onDragOver = e => {
       if (e.dataTransfer?.types?.includes('Files')) {
         e.preventDefault();
         const canvas = this.querySelector('.editor-canvas');
         if (canvas) canvas.classList.add('dragover');
       }
-    });
+    };
 
-    window.addEventListener('dragleave', e => {
+    const onDragLeave = e => {
       if (!e.relatedTarget || e.relatedTarget === document.documentElement) {
         const canvas = this.querySelector('.editor-canvas');
         if (canvas) canvas.classList.remove('dragover');
       }
-    });
+    };
 
-    window.addEventListener('drop', async e => {
+    const onDrop = async e => {
       const canvas = this.querySelector('.editor-canvas');
       if (canvas) canvas.classList.remove('dragover');
 
@@ -876,9 +899,31 @@ export class BlogEditor extends LitElement {
           await this.uploadAndInsertImage(file);
         }
       }
-    });
+    };
+
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    this._editorWindowHandlers = { onDragOver, onDragLeave, onDrop };
 
     this.status = 'Ready';
+  }
+
+  destroyEditor() {
+    if (this._editorWindowHandlers) {
+      window.removeEventListener('dragover', this._editorWindowHandlers.onDragOver);
+      window.removeEventListener('dragleave', this._editorWindowHandlers.onDragLeave);
+      window.removeEventListener('drop', this._editorWindowHandlers.onDrop);
+      this._editorWindowHandlers = null;
+    }
+    if (this.editor) {
+      this.editor.destroy();
+      this.editor = null;
+    }
+    this.isEditingLink = false;
+    this.isBubbleDismissed = false;
+    const bubble = this.querySelector('#bubble-menu');
+    if (bubble) bubble.style.display = 'none';
   }
 
   async uploadAndInsertImage(file) {
@@ -1180,7 +1225,12 @@ export class BlogEditor extends LitElement {
     };
 
     if (this.editor) {
-      this.editor.commands.setContent(body, false);
+      this._seeding = true;
+      try {
+        this.editor.commands.setContent(body, false);
+      } finally {
+        this._seeding = false;
+      }
     }
   }
 
@@ -1217,12 +1267,14 @@ export class BlogEditor extends LitElement {
   setMode(newMode) {
     if (this.mode === newMode) return;
     if (newMode === 'markdown') {
-      this.rawMarkdownContent = this.serializePost();
-      this.mode = 'markdown';
-    } else {
-      this.parseAndSetContent(this.rawMarkdownContent);
-      this.mode = 'visual';
+      // Snapshot the visual editor into raw markdown before its DOM is unmounted.
+      if (this.editor) {
+        this.rawMarkdownContent = this.serializePost();
+      }
     }
+    // The upcoming render swaps the canvas; updated() tears the old instance
+    // down (markdown) or rebuilds + reseeds it (visual). See #71.
+    this.mode = newMode;
     this.requestUpdate();
   }
 
