@@ -34,9 +34,14 @@ The background pattern is the [10 PRINT](https://10print.org/) maze — a single
 10 PRINT CHR$(205.5+RND(1)); : GOTO 10
 ```
 
-`CHR$(205)` and `CHR$(206)` are the two diagonal PETSCII characters, `\` and `/`. Printing one at random per character cell, forever, produces a maze — and `RND(1)` landing either side of `.5` is the whole of the randomness. There is [an entire book](https://10print.org/) about that one line, which is the sort of thing I find delightful.
+`CHR$(205)` and `CHR$(206)` are the two diagonal PETSCII characters, `\` and `/`. Printing one at random per character cell, forever, produces a maze — and `RND(1)` landing either side of `.5` is the whole of the randomness. There is [an entire book](https://10print.org/) about that one line, which is the sort of thing I find delightful. I first saw it in the *Commodore 64 User's Guide*, tucked into the end of the chapter on random numbers as a three-line listing:
 
-Here it is generated in the browser as a single tiled SVG, drawn as a CSS mask so it takes its colour from the same custom property as everything else and follows the light/dark theme for free. Every cell is a diagonal between opposite corners, which means the tile is seamless at any size — the only tell is that it repeats every 1536 pixels. A new maze is generated each time the site is built, so it quietly changes whenever I publish. It only shows in the margins; the column you are reading sits on top of it.
+<figure>
+  <img src="/img/c64-users-guide-random-graphics.png" alt="Page from the Commodore 64 User's Guide titled 'Random Graphics', showing the three-line BASIC maze program: 10 PRINT &quot;{CLR/HOME}&quot;, 20 PRINT CHR$(205.5 + RND(1));, 40 GOTO 20">
+  <figcaption>The "Random Graphics" page from the <em>Commodore 64 User's Guide</em>, where I first ran into the maze program.</figcaption>
+</figure>
+
+Here it's drawn client-side by a `<maze-background>` Web Component as chunked horizontal `<canvas>` strips down the document, each 384 pixels tall. Each cell's diagonal comes from a deterministic hash of its column, row, and a fresh per-load seed, so adjacent strips meet corner-to-corner with no tiling repeat. As strips scroll into view, they sweep in left-to-right and top-to-bottom with a brief phosphor fade like a C64 print loop (unless `prefers-reduced-motion` is set), resolving their ink from the theme's CSS custom properties and re-tinting when you toggle light or dark mode. It only shows in the margins; the column you are reading sits on top of it.
 
 ## Client-Side Features
 
