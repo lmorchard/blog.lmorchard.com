@@ -34,11 +34,11 @@ The background pattern is the [10 PRINT](https://10print.org/) maze — a single
 10 PRINT CHR$(205.5+RND(1)); : GOTO 10
 ```
 
-`CHR$(205)` and `CHR$(206)` are the two diagonal PETSCII characters, `\` and `/`. Printing one at random per character cell, forever, produces a maze — and `RND(1)` landing either side of `.5` is the whole of the randomness. There is [an entire book](https://10print.org/) about that one line, which is the sort of thing I find delightful. I first saw it in the *Commodore 64 User's Guide*, tucked into the end of the chapter on random numbers as a three-line listing:
+`CHR$(205)` and `CHR$(206)` are the two diagonal PETSCII characters, `\` and `/`. Printing one at random per character cell, forever, produces a maze — and `RND(1)` landing either side of `.5` is the whole of the randomness. There is [an entire book](https://10print.org/) about that one line, which is the sort of thing I find delightful. I first saw it in the [*Commodore 64 User's Guide*](https://archive.org/details/commodore-64-user-guide), tucked into the end of the chapter on random numbers as a three-line listing:
 
 <figure>
   <img src="/img/c64-users-guide-random-graphics.png" alt="Page from the Commodore 64 User's Guide titled 'Random Graphics', showing the three-line BASIC maze program: 10 PRINT &quot;{CLR/HOME}&quot;, 20 PRINT CHR$(205.5 + RND(1));, 40 GOTO 20">
-  <figcaption>The "Random Graphics" page from the <em>Commodore 64 User's Guide</em>, where I first ran into the maze program.</figcaption>
+  <figcaption>The <a href="https://archive.org/details/commodore-64-user-guide/page/n65/mode/1up">"Random Graphics" page</a> from the <em>Commodore 64 User's Guide</em> on Archive.org, where I first ran into the maze program.</figcaption>
 </figure>
 
 Here it's drawn client-side by a `<maze-background>` Web Component as chunked horizontal `<canvas>` strips down the document, each 384 pixels tall. Each cell's diagonal comes from a deterministic hash of its column, row, and a fresh per-load seed, so adjacent strips meet corner-to-corner with no tiling repeat. As strips scroll into view, they sweep in left-to-right and top-to-bottom with a brief phosphor fade like a C64 print loop (unless `prefers-reduced-motion` is set), resolving their ink from the theme's CSS custom properties and re-tinting when you toggle light or dark mode. It only shows in the margins; the column you are reading sits on top of it.
