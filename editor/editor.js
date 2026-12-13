@@ -559,6 +559,64 @@ export const RawHtmlBlock = Node.create({
       markdown: {
         parse: {
           setup(md) {
+            // #69: markdown-it's html_block rule closes at the first blank
+            // line. That splits a container whose children are BLANK-LINE
+            // SEPARATED markdown — e.g. <image-gallery>, whose opening tag,
+            // each ![alt](src), and closing tag would tokenize as separate
+            // blocks. Fold such a span into ONE html_block token BEFORE the
+            // default rule sees it, so RawHtmlBlock captures the whole thing.
+            //
+            // Only web-component tags qualify. A <div class="…"> wrapper
+            // (e.g. weeknote-miscellanea) is deliberately NOT folded: its
+            // children are markdown that the editor renders and edits as real
+            // nodes, and folding it would store raw markdown inside an HTML
+            // container and render it as literal text. The wrapper's
+            // open/list/close split round-trips intact without folding.
+            const FOLDABLE_BLOCK_TAGS = ['image-gallery'];
+            md.block.ruler.before('html_block', 'foldable_html_block', (state, startLine, endLine, silent) => {
+              const start = state.bMarks[startLine] + state.tShift[startLine];
+              const max = state.eMarks[startLine];
+              const line = state.src.slice(start, max);
+
+              const tag = FOLDABLE_BLOCK_TAGS.find(t => new RegExp(`^<${t}(\\s|>|$)`, 'i').test(line));
+              if (!tag) return false;
+
+              // Scan forward for the matching closing tag (tolerate nesting).
+              const openRe = new RegExp(`<${tag}(\\s|>|$)`, 'gi');
+              const closeRe = new RegExp(`</${tag}\\s*>`, 'gi');
+              let lineNo = startLine;
+              let depth = 0;
+              let closeLine = -1;
+              while (lineNo < endLine) {
+                const ls = state.bMarks[lineNo] + state.tShift[lineNo];
+                const le = state.eMarks[lineNo];
+                const text = state.src.slice(ls, le);
+                openRe.lastIndex = 0;
+                closeRe.lastIndex = 0;
+                let m;
+                while ((m = openRe.exec(text))) depth++;
+                while ((m = closeRe.exec(text))) depth--;
+                if (depth <= 0) {
+                  closeLine = lineNo;
+                  break;
+                }
+                lineNo++;
+              }
+              if (closeLine === -1) return false; // unterminated: let default rules handle it
+              if (silent) return true;
+
+              const spanStart = state.bMarks[startLine] + state.tShift[startLine];
+              const spanEnd = state.eMarks[closeLine];
+              const content = state.src.slice(spanStart, spanEnd) + '\n';
+
+              const token = state.push('html_block', '', 0);
+              token.map = [startLine, closeLine + 1];
+              token.content = content;
+
+              state.line = closeLine + 1;
+              return true;
+            });
+
             const defaultHtmlBlock = md.renderer.rules.html_block || ((tokens, idx) => tokens[idx].content);
             md.renderer.rules.html_block = (tokens, idx, options, env, self) => {
               const raw = tokens[idx].content;
