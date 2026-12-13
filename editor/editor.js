@@ -1,5 +1,7 @@
 import { LitElement, html } from 'lit';
-import { Editor, Node, mergeAttributes } from '@tiptap/core';
+import { Editor, Node, Extension, mergeAttributes } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
+import { DOMParser as PMDOMParser } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import { Markdown } from 'tiptap-markdown';
@@ -702,6 +704,105 @@ export const RawHtmlBlock = Node.create({
   },
 });
 
+// 5. Block-aware Paste (fixes #70)
+//
+// tiptap-markdown's `transformPastedText` re-parses pasted markdown, so copying
+// a bullet yields block HTML (<ul><li>…</li></ul>). When the caret sits inside a
+// paragraph — or a list item's paragraph — ProseMirror cannot nest that block, so
+// it "fits" the slice and the text gets glued onto the current line, e.g.
+//     - alpha threePASTED bullet
+//
+// This extension intercepts a paste whose markdown parses to BLOCK content and
+// inserts it as blocks instead:
+//   • into the caret's list when the paste is the same list type (so a copied
+//     bullet joins the list rather than starting a stray sibling),
+//   • otherwise after the caret's outermost block.
+// Inline-only pastes (a bare word, a selected link) are left to the default
+// handler, so ordinary text paste is unchanged.
+//
+// This is deliberately the single entry point for clipboard handling: routing
+// richer OS payloads (images, rich HTML, URL-over-selection → link, tables) will
+// extend `handlePaste` here rather than spread across editorProps.
+export const BlockPasteHandler = Extension.create({
+  name: 'blockPasteHandler',
+
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+
+    // Build a ProseMirror slice from the markdown the OS handed us, using the
+    // editor's OWN schema so the nodes match the document.
+    const sliceFromMarkdown = (view, text) => {
+      const md = editor.storage?.markdown;
+      if (!md?.parser) return null;
+      const html = md.parser.parse(text, { inline: false });
+      const dom = new window.DOMParser().parseFromString(html, 'text/html');
+      return PMDOMParser.fromSchema(view.state.schema).parseSlice(dom.body, {
+        preserveWhitespace: false,
+      });
+    };
+
+    return [
+      new Plugin({
+        props: {
+          handlePaste: (view, event) => {
+            const text = event.clipboardData?.getData('text/plain');
+            if (!text) return false;
+
+            let slice;
+            try {
+              slice = sliceFromMarkdown(view, text);
+            } catch (_) {
+              return false; // fall back to default paste on any parse failure
+            }
+            if (!slice || slice.content.childCount === 0) return false;
+
+            // Take over only for STRUCTURED block content — a list, heading,
+            // blockquote, code block, table. Plain text parses to a single
+            // paragraph, which is block-level too, but must NOT be intercepted:
+            // pasting a word into a sentence has to land at the caret. So a
+            // lone paragraph falls through to the default handler.
+            const pastedNodes = slice.content.content;
+            const isStructuredBlock = pastedNodes.some(
+              n => n.isBlock && n.type.name !== 'paragraph'
+            );
+            const isMultiBlock = pastedNodes.length > 1;
+            if (!isStructuredBlock && !isMultiBlock) return false;
+
+            const { state } = view;
+            const { selection } = state;
+            const $from = selection.$from;
+
+            // Same-type list paste: append the pasted items INTO the caret's
+            // list, so a copied bullet joins it instead of forming a sibling
+            // list (two adjacent lists would serialize with a stray blank line).
+            const listTypeName =
+              pastedNodes.length === 1 && pastedNodes[0].isBlock ? pastedNodes[0].type.name : null;
+            if (listTypeName === 'bulletList' || listTypeName === 'orderedList') {
+              for (let d = $from.depth; d > 0; d--) {
+                if ($from.node(d).type.name === listTypeName) {
+                  // `$from.after(d)` is the position after the list node; one
+                  // step back is inside it, before the closing token.
+                  const listInnerEnd = $from.after(d) - 1;
+                  view.dispatch(
+                    state.tr.insert(listInnerEnd, pastedNodes[0].content).scrollIntoView()
+                  );
+                  return true;
+                }
+              }
+            }
+
+            // Otherwise drop the pasted blocks after the caret's outermost block
+            // so they never fuse into its line.
+            const insertAfter = $from.depth > 0 ? $from.after(1) : selection.to;
+            view.dispatch(state.tr.insert(insertAfter, slice.content).scrollIntoView());
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});
+
 // --- Main Blog Editor Lit Component ---
 
 export class BlogEditor extends LitElement {
@@ -806,14 +907,22 @@ export class BlogEditor extends LitElement {
 
     window.addEventListener('beforeunload', e => {
       if (this.isDirty) {
-        if (this.selectedPath) this.savePost(true);
+        // Only write on the way out when the writer has autosave ON. With it
+        // OFF, a manual save is the contract — don't force one behind their
+        // back (that silently persisted edits the toggle said were unsaved).
+        if (this.autosaveEnabled && this.selectedPath) this.savePost(true);
         e.preventDefault();
         e.returnValue = '';
       }
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && this.isDirty && this.selectedPath) {
+      if (
+        document.visibilityState === 'hidden' &&
+        this.isDirty &&
+        this.selectedPath &&
+        this.autosaveEnabled
+      ) {
         this.savePost(true);
       }
     });
@@ -894,6 +1003,7 @@ export class BlogEditor extends LitElement {
         CodeFigureBlock,
         ImageFigureBlock,
         RawHtmlBlock,
+        BlockPasteHandler,
       ],
       content: '',
       onUpdate: () => {
