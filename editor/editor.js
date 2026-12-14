@@ -704,98 +704,199 @@ export const RawHtmlBlock = Node.create({
   },
 });
 
-// 5. Block-aware Paste (fixes #70)
+// 5. Clipboard router (fixes #70; extends to multi-type paste in #75)
 //
-// tiptap-markdown's `transformPastedText` re-parses pasted markdown, so copying
-// a bullet yields block HTML (<ul><li>…</li></ul>). When the caret sits inside a
-// paragraph — or a list item's paragraph — ProseMirror cannot nest that block, so
-// it "fits" the slice and the text gets glued onto the current line, e.g.
-//     - alpha threePASTED bullet
+// One entry point for every paste, dispatching on the clipboard's actual MIME
+// types rather than reading text/plain and hoping. Order matters — the most
+// specific payload wins:
 //
-// This extension intercepts a paste whose markdown parses to BLOCK content and
-// inserts it as blocks instead:
-//   • into the caret's list when the paste is the same list type (so a copied
-//     bullet joins the list rather than starting a stray sibling),
-//   • otherwise after the caret's outermost block.
-// Inline-only pastes (a bare word, a selected link) are left to the default
-// handler, so ordinary text paste is unchanged.
+//   1. image files      clipboardData.files with an image/* type
+//                       → hand to the host, which uploads and inserts a <figure>
+//   2. URL over a       text/uri-list (or a bare URL in text/plain) pasted over a
+//      selection        non-empty selection → wrap the selection in a link
+//   3. our own markup   text/html containing a first-party component
+//                       (<image-gallery>, …) → insert as a raw-HTML block
+//   4. rich HTML        any other text/html → parse through the editor schema,
+//                       which keeps only what the schema knows (a conservative
+//                       allow-list by construction); complex HTML wants Raw
+//                       Markdown mode instead
+//   5. markdown/plain   text/plain that parses to structured blocks → insert as
+//                       blocks (#70); a lone paragraph falls through so pasting
+//                       an ordinary word still lands at the caret
 //
-// This is deliberately the single entry point for clipboard handling: routing
-// richer OS payloads (images, rich HTML, URL-over-selection → link, tables) will
-// extend `handlePaste` here rather than spread across editorProps.
+// Branches 3–5 all end in the same block-placement logic; the differences are
+// which payload they read and how they turn it into a slice.
 export const BlockPasteHandler = Extension.create({
   name: 'blockPasteHandler',
 
+  addOptions() {
+    return { host: null };
+  },
+
   addProseMirrorPlugins() {
     const editor = this.editor;
+    const host = this.options.host;
 
-    // Build a ProseMirror slice from the markdown the OS handed us, using the
-    // editor's OWN schema so the nodes match the document.
-    const sliceFromMarkdown = (view, text) => {
-      const md = editor.storage?.markdown;
-      if (!md?.parser) return null;
-      const html = md.parser.parse(text, { inline: false });
+    // Build a ProseMirror slice from an HTML string, using the editor's OWN
+    // schema — so the nodes always match the document, and anything the schema
+    // does not know is dropped rather than smuggled in.
+    const sliceFromHtml = (view, html) => {
       const dom = new window.DOMParser().parseFromString(html, 'text/html');
       return PMDOMParser.fromSchema(view.state.schema).parseSlice(dom.body, {
         preserveWhitespace: false,
       });
     };
 
+    // Markdown → HTML (via the editor's markdown-it) → slice.
+    const sliceFromMarkdown = (view, text) => {
+      const md = editor.storage?.markdown;
+      if (!md?.parser) return null;
+      return sliceFromHtml(view, md.parser.parse(text, { inline: false }));
+    };
+
+    // Tags whose presence in pasted HTML means "this is ours; treat as a raw
+    // block" rather than trying to inline it.
+    const OWN_COMPONENT_TAGS = [
+      'image-gallery',
+      'stl-viewer',
+      'youtube-embed',
+      'rotating-tagline',
+      'vector-avatar',
+      'mermaid-diagram',
+    ];
+
+    // Insert a slice as BLOCKS: joined into the caret's list when the paste is
+    // the same list type, else after the caret's outermost block. Never fused
+    // into the caret's line.
+    //
+    // `allowSingleParagraph` distinguishes the two callers. Rich HTML that parses
+    // to one paragraph IS a block worth inserting on its own line; plain text
+    // that parses to one paragraph is just a word or phrase and must stay inline.
+    const insertBlocks = (view, slice, allowSingleParagraph) => {
+      const pastedNodes = slice.content.content;
+      const isStructuredBlock = pastedNodes.some(n => n.isBlock && n.type.name !== 'paragraph');
+      const isMultiBlock = pastedNodes.length > 1;
+      const isSingleParagraph =
+        pastedNodes.length === 1 &&
+        pastedNodes[0].isBlock &&
+        pastedNodes[0].type.name === 'paragraph';
+      if (!isStructuredBlock && !isMultiBlock && !(allowSingleParagraph && isSingleParagraph)) {
+        return false;
+      }
+
+      const { state } = view;
+      const { selection } = state;
+      const $from = selection.$from;
+
+      const listTypeName =
+        pastedNodes.length === 1 && pastedNodes[0].isBlock ? pastedNodes[0].type.name : null;
+      if (listTypeName === 'bulletList' || listTypeName === 'orderedList') {
+        for (let d = $from.depth; d > 0; d--) {
+          if ($from.node(d).type.name === listTypeName) {
+            // `$from.after(d)` is the position after the list node; one step
+            // back is inside it, before the closing token.
+            const listInnerEnd = $from.after(d) - 1;
+            view.dispatch(state.tr.insert(listInnerEnd, pastedNodes[0].content).scrollIntoView());
+            return true;
+          }
+        }
+      }
+
+      const insertAfter = $from.depth > 0 ? $from.after(1) : selection.to;
+      view.dispatch(state.tr.insert(insertAfter, slice.content).scrollIntoView());
+      return true;
+    };
+
+    // A single URL, no whitespace, on one line.
+    const asSoleUrl = s => {
+      const t = (s || '').trim();
+      if (!t || /\s/.test(t)) return null;
+      return /^(https?:\/\/|mailto:|\/)/i.test(t) ? t : null;
+    };
+
     return [
       new Plugin({
         props: {
           handlePaste: (view, event) => {
-            const text = event.clipboardData?.getData('text/plain');
-            if (!text) return false;
+            const dt = event.clipboardData;
+            if (!dt) return false;
 
+            // 1. Image files → let the host upload and insert a figure.
+            const files = Array.from(dt.files || []);
+            const images = files.filter(f => f.type && f.type.startsWith('image/'));
+            if (images.length > 0) {
+              if (!host) return false;
+              event.preventDefault();
+              (async () => {
+                for (const file of images) await host.uploadAndInsertImage(file);
+              })();
+              return true;
+            }
+
+            const { state } = view;
+            const { selection } = state;
+            const text = dt.getData('text/plain');
+            const html = dt.getData('text/html');
+            const uriList = dt.getData('text/uri-list');
+
+            // 2. URL pasted over a non-empty selection → link the selection.
+            //    Prefer an explicit uri-list; fall back to a bare URL in the
+            //    plain text, which is what copying from a URL bar usually gives.
+            const url = asSoleUrl(uriList ? uriList.split(/\r?\n/)[0] : '') || asSoleUrl(text);
+            if (url && !selection.empty) {
+              const { from, to } = selection;
+              const linkMark = state.schema.marks.link;
+              const chain = state.tr;
+              if (linkMark) {
+                chain.removeMark(from, to, linkMark).addMark(
+                  from,
+                  to,
+                  linkMark.create({ href: url })
+                );
+              }
+              chain.insertText(url, to);
+              view.dispatch(chain.scrollIntoView());
+              return true;
+            }
+
+            // 3. Rich HTML → a schema-filtered slice (conservative allow-list:
+            //    only what the schema knows survives, so foreign markup is
+            //    dropped rather than smuggled in). This covers both our own
+            //    component markup and any other page. Prefer it over the plain
+            //    text when present — a real browser copy carries BOTH, and the
+            //    HTML is the richer signal. A pasted <p> is treated as a block,
+            //    while text/plain that reduces to a lone paragraph stays inline
+            //    (see allowSingleParagraph in insertBlocks).
+            if (html) {
+              const isOwnComponent = OWN_COMPONENT_TAGS.some(t => html.includes(`<${t}`));
+              try {
+                const slice = sliceFromHtml(view, html);
+                // allowSingleParagraph: a pasted <p> is a real block, unlike a
+                // plain word that happens to parse to one.
+                if (slice && slice.content.childCount > 0 && insertBlocks(view, slice, true)) {
+                  return true;
+                }
+                // Our own component that did NOT come through as blocks means
+                // the schema didn't recognise it; fall through rather than
+                // silently dropping it.
+                if (isOwnComponent) return false;
+              } catch (_) {
+                /* fall through */
+              }
+            }
+
+            // 4. Markdown / plain text → structured blocks; a lone paragraph
+            //    falls through to the default handler so pasting an ordinary
+            //    word still lands at the caret.
+            if (!text) return false;
             let slice;
             try {
               slice = sliceFromMarkdown(view, text);
             } catch (_) {
-              return false; // fall back to default paste on any parse failure
+              return false;
             }
             if (!slice || slice.content.childCount === 0) return false;
-
-            // Take over only for STRUCTURED block content — a list, heading,
-            // blockquote, code block, table. Plain text parses to a single
-            // paragraph, which is block-level too, but must NOT be intercepted:
-            // pasting a word into a sentence has to land at the caret. So a
-            // lone paragraph falls through to the default handler.
-            const pastedNodes = slice.content.content;
-            const isStructuredBlock = pastedNodes.some(
-              n => n.isBlock && n.type.name !== 'paragraph'
-            );
-            const isMultiBlock = pastedNodes.length > 1;
-            if (!isStructuredBlock && !isMultiBlock) return false;
-
-            const { state } = view;
-            const { selection } = state;
-            const $from = selection.$from;
-
-            // Same-type list paste: append the pasted items INTO the caret's
-            // list, so a copied bullet joins it instead of forming a sibling
-            // list (two adjacent lists would serialize with a stray blank line).
-            const listTypeName =
-              pastedNodes.length === 1 && pastedNodes[0].isBlock ? pastedNodes[0].type.name : null;
-            if (listTypeName === 'bulletList' || listTypeName === 'orderedList') {
-              for (let d = $from.depth; d > 0; d--) {
-                if ($from.node(d).type.name === listTypeName) {
-                  // `$from.after(d)` is the position after the list node; one
-                  // step back is inside it, before the closing token.
-                  const listInnerEnd = $from.after(d) - 1;
-                  view.dispatch(
-                    state.tr.insert(listInnerEnd, pastedNodes[0].content).scrollIntoView()
-                  );
-                  return true;
-                }
-              }
-            }
-
-            // Otherwise drop the pasted blocks after the caret's outermost block
-            // so they never fuse into its line.
-            const insertAfter = $from.depth > 0 ? $from.after(1) : selection.to;
-            view.dispatch(state.tr.insert(insertAfter, slice.content).scrollIntoView());
-            return true;
+            return insertBlocks(view, slice);
           },
         },
       }),
@@ -1003,7 +1104,9 @@ export class BlogEditor extends LitElement {
         CodeFigureBlock,
         ImageFigureBlock,
         RawHtmlBlock,
-        BlockPasteHandler,
+        // Give the clipboard router a handle on the host component so the image
+        // branch can reuse uploadAndInsertImage().
+        BlockPasteHandler.configure({ host: this }),
       ],
       content: '',
       onUpdate: () => {
