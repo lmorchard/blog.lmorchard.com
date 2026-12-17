@@ -682,7 +682,12 @@ func runWebmentions(args []string) {
 			fmt.Fprintf(os.Stderr, "send failed: %v\n", err)
 			os.Exit(1)
 		}
-		if res.Sent == 0 && res.Failed == 0 && res.NoEndpoint == 0 {
+		if *dryRun {
+			// In a dry run nothing is sent, so the counters below are all
+			// zero by construction — don't imply there was nothing to do.
+			fmt.Printf("Dry run: %d pair(s) in the walk set, %d already known.\n",
+				res.Pairs, res.AlreadyKnown)
+		} else if res.Sent == 0 && res.Failed == 0 && res.NoEndpoint == 0 && res.AlreadyKnown == res.Pairs {
 			fmt.Printf("Nothing new to send (%d pair(s), all known).\n", res.Pairs)
 		}
 		if res.Failed > 0 {
