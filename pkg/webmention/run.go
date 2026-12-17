@@ -8,8 +8,8 @@ import (
 
 // Options configures a webmentions run.
 type Options struct {
-	PostsDir  string
-	BaseURL   string
+	PostsDir   string
+	BaseURL    string
 	LedgerPath string
 
 	// DryRun reports what would happen without sending or writing.

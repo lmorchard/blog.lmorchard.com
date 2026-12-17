@@ -41,6 +41,16 @@ func TestSSRFBlockedRanges(t *testing.T) {
 			t.Errorf("%s should be allowed", s)
 		}
 	}
+
+	// IPv4-mapped IPv6 forms of private addresses must still be blocked —
+	// this is why we do NOT list ::ffff:0:0/96 itself (it would match all
+	// IPv4). Go normalizes the mapped form, so the IPv4 entries catch these.
+	for _, s := range []string{"::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:169.254.169.254"} {
+		ip := net.ParseIP(s)
+		if !isBlockedIP(ip) {
+			t.Errorf("%s (IPv4-mapped private) should be blocked", s)
+		}
+	}
 }
 
 func TestValidatePublicURLRejectsSchemes(t *testing.T) {

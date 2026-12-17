@@ -14,11 +14,11 @@ import (
 )
 
 const (
-	fetchTimeout   = 15 * time.Second
-	maxBodyBytes   = 1 << 20 // 1 MiB — enough for a page's <head> and links
-	maxRedirects   = 5
-	userAgent      = "blog.lmorchard.com-webmention/0.1 (+https://blog.lmorchard.com)"
-	acceptHTML     = "text/html,application/xhtml+xml"
+	fetchTimeout = 15 * time.Second
+	maxBodyBytes = 1 << 20 // 1 MiB — enough for a page's <head> and links
+	maxRedirects = 5
+	userAgent    = "blog.lmorchard.com-webmention/0.1 (+https://blog.lmorchard.com)"
+	acceptHTML   = "text/html,application/xhtml+xml"
 )
 
 // blockedNets are the address ranges a discovery/verification fetch must never
@@ -27,21 +27,25 @@ const (
 // SSRF the sharpest edge in this feature (issue #81). This is not optional.
 var blockedNets = func() []*net.IPNet {
 	cidrs := []string{
-		"0.0.0.0/8",          // "this network"
-		"10.0.0.0/8",         // RFC1918 private
-		"100.64.0.0/10",      // CGNAT (tailnet range, too)
-		"127.0.0.0/8",        // loopback
-		"169.254.0.0/16",     // link-local incl. 169.254.169.254 metadata
-		"172.16.0.0/12",      // RFC1918 private
-		"192.0.0.0/24",       // IETF protocol assignments
-		"192.168.0.0/16",     // RFC1918 private
-		"198.18.0.0/15",      // benchmarking
-		"224.0.0.0/4",        // multicast
-		"240.0.0.0/4",        // reserved
-		"::1/128",            // IPv6 loopback
-		"fc00::/7",           // IPv6 unique local
-		"fe80::/10",          // IPv6 link-local
-		"::ffff:0:0/96",      // IPv4-mapped IPv6
+		"0.0.0.0/8",      // "this network"
+		"10.0.0.0/8",     // RFC1918 private
+		"100.64.0.0/10",  // CGNAT (tailnet range, too)
+		"127.0.0.0/8",    // loopback
+		"169.254.0.0/16", // link-local incl. 169.254.169.254 metadata
+		"172.16.0.0/12",  // RFC1918 private
+		"192.0.0.0/24",   // IETF protocol assignments
+		"192.168.0.0/16", // RFC1918 private
+		"198.18.0.0/15",  // benchmarking
+		"224.0.0.0/4",    // multicast
+		"240.0.0.0/4",    // reserved
+		"::1/128",        // IPv6 loopback
+		"fc00::/7",       // IPv6 unique local
+		"fe80::/10",      // IPv6 link-local
+		// Deliberately NOT "::ffff:0:0/96" (IPv4-mapped IPv6): it would match
+		// every IPv4 address, since Go normalizes a 4-byte IPv4 to its mapped
+		// 16-byte form when matching a 16-byte net — blocking all public IPv4.
+		// It is also unnecessary: an IPv4-mapped address like ::ffff:127.0.0.1
+		// normalizes to 127.0.0.1 and is caught by the 127.0.0.0/8 entry above.
 	}
 	nets := make([]*net.IPNet, 0, len(cidrs))
 	for _, c := range cidrs {
