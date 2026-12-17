@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"blog-ssg/pkg/search"
 	"blog-ssg/pkg/template"
 	"blog-ssg/pkg/watch"
+	"blog-ssg/pkg/webmention"
 )
 
 func main() {
@@ -49,6 +51,8 @@ func main() {
 		runDoctor(os.Args[2:])
 	case "search-test":
 		runSearchTest(os.Args[2:])
+	case "webmentions":
+		runWebmentions(os.Args[2:])
 	case "help", "-h", "--help":
 		printUsage()
 	default:
@@ -67,6 +71,7 @@ func printUsage() {
 	fmt.Println("  info                Display detailed metadata and word count for a post file or bundle")
 	fmt.Println("  doctor              Diagnose post frontmatter, missing assets, and draft hygiene")
 	fmt.Println("  search-test         Query the Pagefind search index directly from the CLI")
+	fmt.Println("  webmentions         Send/seed/prune outgoing webmentions (seed|send|prune)")
 	fmt.Println("  watch               Watch directories and rebuild automatically on change")
 	fmt.Println("  serve               Start a local static web server to preview the build (supports -w)")
 	fmt.Println("  eject               Extract embedded default templates to disk for customization")
@@ -621,5 +626,85 @@ func runSearchTest(args []string) {
 			fmt.Printf("     Text: \"%s\"\n", r.Excerpt)
 		}
 		fmt.Println()
+	}
+}
+
+func runWebmentions(args []string) {
+	if len(args) < 1 {
+		fmt.Println("Usage: easy-blog-oven webmentions <seed|send|prune> [options]")
+		fmt.Println()
+		fmt.Println("  seed   Record all current pairs without sending (run once, before enabling send)")
+		fmt.Println("  send   Notify new pairs, appending an 'ok' row per success")
+		fmt.Println("  prune  Drop ledger rows for sources no longer in the walk set (run with an archive move)")
+		fmt.Println()
+		fmt.Println("Options:")
+		fmt.Println("  -posts      Path to posts directory (default content/posts)")
+		fmt.Println("  -baseurl    Canonical site base URL (default https://blog.lmorchard.com)")
+		fmt.Println("  -ledger     Path to the ledger file (default webmentions/sent.jsonl)")
+		fmt.Println("  -dry-run    Report actions without sending or writing")
+		os.Exit(1)
+	}
+
+	sub := args[0]
+	fs := flag.NewFlagSet("webmentions "+sub, flag.ExitOnError)
+	postsDir := fs.String("posts", "content/posts", "Path to posts directory")
+	baseURL := fs.String("baseurl", "https://blog.lmorchard.com", "Canonical site base URL")
+	ledgerPath := fs.String("ledger", "webmentions/sent.jsonl", "Path to the webmention ledger")
+	dryRun := fs.Bool("dry-run", false, "Report actions without sending or writing")
+	fs.Parse(args[1:])
+
+	opts := webmention.Options{
+		PostsDir:   *postsDir,
+		BaseURL:    *baseURL,
+		LedgerPath: *ledgerPath,
+		DryRun:     *dryRun,
+		Logf:       func(format string, a ...any) { fmt.Printf(format+"\n", a...) },
+	}
+
+	ctx := context.Background()
+
+	switch sub {
+	case "seed":
+		res, err := webmention.Seed(opts)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "seed failed: %v\n", err)
+			os.Exit(1)
+		}
+		if res.Added == 0 {
+			fmt.Printf("Ledger already covers all %d current pair(s); nothing to seed.\n", res.Pairs)
+		} else {
+			fmt.Printf("Seeded %d new pair(s) across %d posts.\n", res.Added, res.Posts)
+		}
+
+	case "send":
+		res, err := webmention.SendRun(ctx, opts)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "send failed: %v\n", err)
+			os.Exit(1)
+		}
+		if res.Sent == 0 && res.Failed == 0 && res.NoEndpoint == 0 {
+			fmt.Printf("Nothing new to send (%d pair(s), all known).\n", res.Pairs)
+		}
+		if res.Failed > 0 {
+			// Non-fatal by design: this step must not fail the deploy. Report
+			// and exit 0 so CI carries on; the pairs retry next run.
+			fmt.Fprintf(os.Stderr, "%d pair(s) failed and will retry next run.\n", res.Failed)
+		}
+
+	case "prune":
+		res, err := webmention.Prune(opts)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "prune failed: %v\n", err)
+			os.Exit(1)
+		}
+		if res.Removed == 0 {
+			fmt.Println("Ledger is already scoped to the current walk set; nothing to prune.")
+		} else {
+			fmt.Printf("Pruned %d stale row(s).\n", res.Removed)
+		}
+
+	default:
+		fmt.Fprintf(os.Stderr, "Unknown webmentions subcommand: %s\n", sub)
+		os.Exit(1)
 	}
 }
