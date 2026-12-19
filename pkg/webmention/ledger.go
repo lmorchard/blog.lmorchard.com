@@ -19,6 +19,13 @@ const (
 	// "suppressed at boundary" from "genuinely notified", and backfill a
 	// specific old post later by flipping its rows.
 	StatusSeed = "seed"
+	// StatusNoEndpoint marks a pair whose target advertises no webmention
+	// endpoint (a 2xx page with no rel="webmention" and no Link header).
+	// Unlike a failed send, this is a TERMINAL verdict: the pair is skipped
+	// on later runs so we do not re-poll sites that never asked for us. It is
+	// kept distinct from OK so it stays legible, and carries CheckedAt so a
+	// future --recheck can revisit it if a site adds support.
+	StatusNoEndpoint = "noendpoint"
 )
 
 // Entry is one line of the ledger: the durable record that a pair has been
@@ -29,6 +36,10 @@ type Entry struct {
 	Target string `json:"target"`
 	Status string `json:"status"`
 	SentAt string `json:"sent_at,omitempty"`
+	// CheckedAt is set for StatusNoEndpoint: when the target was found to
+	// advertise no endpoint. Lets a future recheck decide whether the verdict
+	// is stale.
+	CheckedAt string `json:"checked_at,omitempty"`
 }
 
 // Key returns the pair identity of an entry.

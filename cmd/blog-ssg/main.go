@@ -689,6 +689,9 @@ func runWebmentions(args []string) {
 				res.Pairs, res.AlreadyKnown)
 		} else if res.Sent == 0 && res.Failed == 0 && res.NoEndpoint == 0 && res.AlreadyKnown == res.Pairs {
 			fmt.Printf("Nothing new to send (%d pair(s), all known).\n", res.Pairs)
+		} else {
+			fmt.Printf("Sent %d, recorded %d no-endpoint (now skipped), %d already known.\n",
+				res.Sent, res.NoEndpoint, res.AlreadyKnown)
 		}
 		if res.Failed > 0 {
 			// Non-fatal by design: this step must not fail the deploy. Report
