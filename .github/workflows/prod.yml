@@ -5,10 +5,27 @@ on:
     branches: [main]
     paths-ignore:
       - 'editor/**'
+      # The ledger is written back by the send step below. Ignoring it here
+      # prevents that write-back commit from re-triggering this workflow.
+      # (The loop is self-limiting anyway — a re-run sees every pair already
+      # sent, sends nothing, and commits nothing — but this removes the
+      # wasted build.)
+      - 'webmentions/sent.jsonl'
+
+# Serialize deploys so two near-simultaneous runs can't both read the same
+# ledger and send the same pairs. Receivers usually dedupe source+target, so
+# the worst case is a duplicate, but a concurrency group removes the race.
+concurrency:
+  group: prod-deploy
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The ledger write-back pushes a commit; without this the step silently
+    # cannot land it.
+    permissions:
+      contents: write
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -65,3 +82,31 @@ jobs:
         env:
           DISTRIBUTION: ${{ secrets.DISTRIBUTION }}
           PATHS: "/*"
+
+      # Outgoing webmentions. MUST run after the invalidation above: a
+      # webmention is verified by the receiver fetching the source URL and
+      # confirming it links to the target, so the source has to be live before
+      # it is notified. Sending during the build would fail verification
+      # against the previous deploy.
+      #
+      # Best-effort: continue-on-error so a flaky receiver or slow target
+      # cannot red a successful publish. The site is already live; a failed
+      # pair is simply not recorded and retries on the next deploy.
+      - name: Send outgoing webmentions
+        continue-on-error: true
+        run: |
+          go build -o blog-ssg ./cmd/blog-ssg
+          ./blog-ssg webmentions send
+
+      - name: Commit ledger write-back
+        continue-on-error: true
+        run: |
+          if [[ -z "$(git status --porcelain webmentions/sent.jsonl)" ]]; then
+            echo "Ledger unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add webmentions/sent.jsonl
+          git commit -m "chore(webmentions): record sent pairs [skip ci]"
+          git push
