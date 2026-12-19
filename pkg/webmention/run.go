@@ -87,13 +87,19 @@ type SendResultSet struct {
 	Changed      bool
 }
 
-// SendRun notifies every walk-set pair absent from the ledger, then appends
-// an OK row for each success.
+// sendFn is the notification function SendRun uses. It is a package variable
+// so tests can substitute a deterministic stub instead of reaching the network.
+var sendFn = Send
+
+// SendRun notifies every walk-set pair absent from the ledger, then records an
+// OK row for each success and a noendpoint row for each target that advertises
+// no endpoint.
 //
-// Only successes are recorded: a pair we tried and failed to notify is simply
-// not in the ledger, so the next run retries it naturally. When nothing is
-// new, this is a no-op and writes nothing — which is also why a re-run cannot
-// loop.
+// A pair we tried and failed to notify (a fetch error, a non-2xx discovery
+// response) is simply not recorded, so the next run retries it naturally. A
+// target that genuinely advertises no endpoint IS recorded (status noendpoint)
+// so later runs skip re-polling it. When nothing is new, this is a no-op and
+// writes nothing — which is also why a re-run cannot loop.
 func SendRun(ctx context.Context, opts Options) (*SendResultSet, error) {
 	if err := EnsurePostsDir(opts.PostsDir); err != nil {
 		return nil, err
@@ -134,11 +140,23 @@ func SendRun(ctx context.Context, opts Options) (*SendResultSet, error) {
 			continue
 		}
 
-		outcome := Send(ctx, p.Source, p.Target)
+		outcome := sendFn(ctx, p.Source, p.Target)
 		switch {
 		case outcome.NoEndpoint:
+			// Terminal: the target advertises no endpoint. Record it so the
+			// next run skips this pair instead of re-polling a site that does
+			// not support webmentions. Only ever reached for a 2xx response
+			// with no rel (see DiscoverEndpoint) — a failed fetch is an error
+			// and stays retryable.
 			res.NoEndpoint++
-			opts.logf("  skip %s (no endpoint)", p.Target)
+			added++
+			ledger.Append(Entry{
+				Source:    p.Source,
+				Target:    p.Target,
+				Status:    StatusNoEndpoint,
+				CheckedAt: time.Now().UTC().Format(time.RFC3339),
+			})
+			opts.logf("  skip %s (no endpoint, recorded)", p.Target)
 		case outcome.Err != nil:
 			res.Failed++
 			opts.logf("  FAIL %s -> %s: %v", p.Source, p.Target, outcome.Err)

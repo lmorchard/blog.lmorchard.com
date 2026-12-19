@@ -17,8 +17,10 @@ type SendResult struct {
 	Pair   Pair
 	Status int
 	Err    error
-	// NoEndpoint is true when the target advertised no webmention endpoint,
-	// which is a normal, non-error outcome (most sites don't support them).
+	// NoEndpoint is true only when the target successfully served a 2xx page
+	// that advertises no webmention endpoint. Callers treat this as terminal
+	// and record it in the ledger. A fetch failure is reported via Err, not
+	// here, so it stays retryable.
 	NoEndpoint bool
 }
 

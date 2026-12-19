@@ -159,8 +159,15 @@ func safeFetch(ctx context.Context, raw string) ([]byte, *url.URL, error) {
 
 // DiscoverEndpoint finds a target's webmention endpoint per the spec: an HTML
 // <link rel="webmention"> or <a rel="webmention">, or a Link: response header
-// with rel="webmention". It returns "" when the target advertises no endpoint
-// (a normal outcome, not an error).
+// with rel="webmention".
+//
+// It returns ("", nil) ONLY for a genuine "no endpoint advertised" verdict — a
+// 2xx response whose body and headers declare no webmention endpoint. Any
+// non-2xx response (404, 403, 429, 503, ...) is returned as an ERROR, not as
+// "no endpoint": those are frequently transient, and callers treat the empty
+// verdict as terminal (it is recorded in the ledger and never re-checked). A
+// rate-limited or briefly-broken site must stay retryable rather than be
+// permanently branded as not supporting webmentions.
 func DiscoverEndpoint(ctx context.Context, target string) (string, error) {
 	u, err := validatePublicURL(ctx, target)
 	if err != nil {
@@ -192,6 +199,24 @@ func DiscoverEndpoint(ctx context.Context, target string) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
+
+	return endpointFromResponse(resp)
+}
+
+// endpointFromResponse applies the webmention discovery rules to a fetched
+// response, split out from DiscoverEndpoint so the classification is testable
+// without a network or an SSRF exemption.
+//
+// A non-2xx response is returned as an ERROR, not as "no endpoint": those are
+// frequently transient, and callers treat the empty verdict as terminal (it is
+// recorded in the ledger and never re-checked). A rate-limited or
+// briefly-broken site must stay retryable rather than be permanently branded
+// as not supporting webmentions. Only a 2xx response with no advertised
+// endpoint returns ("", nil) — the genuine "no endpoint" verdict.
+func endpointFromResponse(resp *http.Response) (string, error) {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("discover %s: status %d", resp.Request.URL, resp.StatusCode)
+	}
 
 	// 1. Link: header (may repeat, comma-separated).
 	if ep := endpointFromHeader(resp.Header.Values("Link"), resp.Request.URL); ep != "" {
