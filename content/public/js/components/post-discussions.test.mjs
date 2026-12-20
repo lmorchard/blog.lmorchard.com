@@ -175,7 +175,7 @@ test("normalizeLemmyComments sorts by path tree, skips deleted, and escapes HTML
   assert.equal(out[0].depth, 0);
   assert.equal(out[0].sourceLabel, "!lmorchard");
   assert.match(out[0].html, /<strong>bold<\/strong>/);
-  assert.match(out[0].html, /href="https:\/\/example\.com"/);
+  assert.match(out[0].html, /href="https:\/\/example\.com\/"/);
   assert.equal(out[1].id, "lemmy:2");
   assert.equal(out[1].depth, 1);
   assert.doesNotMatch(out[1].html, /<script>/);
