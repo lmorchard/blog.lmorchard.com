@@ -1,3 +1,10 @@
 {{define "content"}}
+  <aside class="blogroll-sidebar">
+    <h2><a href="{{.Site.BaseURL}}/blogroll/">blogroll</a></h2>
+    <blogroll-opml src="https://links.lmorchard.com/blogroll.opml" sort="freshness" max="20"></blogroll-opml>
+    <p class="blogroll-more">
+      <a href="{{.Site.BaseURL}}/blogroll/">more &rarr;</a>
+    </p>
+  </aside>
   {{template "postList" .}}
 {{end}}

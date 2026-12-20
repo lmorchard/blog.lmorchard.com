@@ -2,6 +2,7 @@
 
 const LAZY_LOAD_COMPONENT_SELECTORS = [
   ".lazy-load-component",
+  "blogroll-opml",
   "image-gallery",
   "lazy-load-observer",
   "youtube-embed",

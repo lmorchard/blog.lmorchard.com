@@ -1,0 +1,53 @@
+/* Scoped under the element, like theme-selector.css, so nothing here can leak
+   into the sheet's prose styles. Colours come from the theme tokens in
+   base-vars.css, so light/dark both work without a second rule set. */
+
+blogroll-opml {
+  display: block;
+}
+
+blogroll-opml ul.blogroll {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+blogroll-opml ul.blogroll li {
+  margin: 0 0 0.4em;
+  padding: 0;
+  line-height: 1.35;
+}
+
+blogroll-opml ul.blogroll a {
+  color: var(--theme-link);
+  text-decoration: none;
+}
+
+blogroll-opml ul.blogroll a:hover,
+blogroll-opml ul.blogroll a:focus-visible {
+  color: var(--theme-accent-hover);
+  text-decoration: underline;
+}
+
+/* The category labels are supporting metadata, not part of the name. */
+blogroll-opml .blogroll-tags {
+  display: block;
+  font-size: 0.8em;
+  color: var(--theme-text-faint);
+}
+
+/* The age in a freshness-ordered list. Tabular figures so a column of them
+   does not shift as digits change width, and faint so it annotates the link
+   rather than competing with it. */
+blogroll-opml .blogroll-age {
+  margin-left: 0.5em;
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-text-faint);
+}
+
+/* A refresh in progress should not flicker the list or shift the layout. The
+   previous list stays in place until the new one is ready. */
+blogroll-opml[data-state="loading"] ul.blogroll {
+  opacity: 0.6;
+}
