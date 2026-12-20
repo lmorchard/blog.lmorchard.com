@@ -29,9 +29,63 @@ blogroll-opml ul.blogroll a:focus-visible {
   text-decoration: underline;
 }
 
+/* A favicon bullet. Sized in em so it tracks the entry's text, and nudged to
+   sit on the text baseline rather than floating above it. Fixed dimensions on
+   the img keep the row height stable whether or not an icon was found. */
+blogroll-opml .blogroll-favicon {
+  width: 1em;
+  height: 1em;
+  /* em, not the px the rendered box reports: a px value is frozen at the size
+     the rule was authored for and stops tracking the text once the entry's font
+     size changes. */
+  vertical-align: -0.12em;
+  margin-right: 0.4em;
+  border-radius: 2px;
+  /* Favicons are often square transparent PNGs or low-res .ico-derived rasters;
+     this keeps a light-themed icon legible against a dark list. */
+  background: rgba(127, 127, 127, 0.12);
+  /* `inline-level` and `display: inline-block` are load-bearing: an inline
+     element that overflows the line is dropped to the next line box WITHOUT
+     splitting the line, pushing the text below the icon. inline-block splits
+     instead, keeping the icon beside the first line of the text. */
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* The icon and the title share a row. Without this, the title and the age
+   annotation wrap as separate items and the icon floats clear of both. */
+blogroll-opml ul.blogroll li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.25em;
+}
+
+/* The title grows, so the age sits against the right edge of a full-width row
+   rather than immediately after the text. */
+blogroll-opml ul.blogroll li > a {
+  /* flex-basis 0, NOT auto. With `auto` the basis is the title's nowrap content
+     width, and because the row is a wrapping flex container the algorithm
+     breaks lines BEFORE it shrinks anything -- so a long title pushed the icon
+     onto one line, itself onto a second, and the age onto a third. A zero basis
+     claims no intrinsic width, so all three fit on one line and the title then
+     grows into whatever remains and ellipsises there. */
+  flex: 1 1 0;
+  min-width: 0;
+  /* One line, always. A wrapped title makes the row two lines tall and pushes
+     the age onto a third, which is the whole point of this. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The category labels are supporting metadata, not part of the name. */
 blogroll-opml .blogroll-tags {
-  display: block;
+  /* flex-basis 100% rather than the display:block this used to be: the <li> is
+     a flex row now, so a block child sits *inline* with the title instead of
+     under it. Latent while no blogroll feed carries a category, which is
+     currently all of them. */
+  flex-basis: 100%;
   font-size: 0.8em;
   color: var(--theme-text-faint);
 }
@@ -44,6 +98,10 @@ blogroll-opml .blogroll-age {
   font-size: 0.75em;
   font-variant-numeric: tabular-nums;
   color: var(--theme-text-faint);
+  /* A fixed annotation: never compressed by a long title. The title absorbs the
+     overflow through its own ellipsis, so this must not also give way or the
+     two would fight and the age would read as truncated. */
+  flex: 0 0 auto;
 }
 
 /* A refresh in progress should not flicker the list or shift the layout. The

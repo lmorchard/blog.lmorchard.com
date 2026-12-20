@@ -31,7 +31,288 @@ stylesheets.forEach((href) => {
 
 const CACHE_PREFIX = "blogroll-opml:";
 
-/** Read an attribute, trimmed. Real feed exports carry stray whitespace. */
+// Where Linkding's favicons are served from. Overridable per-element so a
+// preview or a second deployment can point elsewhere.
+const FAVICON_ORIGIN = "https://links.lmorchard.com";
+
+// Extensions tried in order. Linkding names the file from the response
+// content-type, so the extension is NOT derivable — it has to be probed. These
+// two cover every feed currently in the blogroll (134 png + 32 jpg); anything
+// else falls back to the no-favicon rendering rather than showing a broken
+// image.
+const FAVICON_EXTENSIONS = ["png", "jpg"];
+
+/**
+ * Linkding's favicon filename for a URL.
+ *
+ * Mirrors favicon_loader._url_to_filename in the Linkding source:
+ *
+ *     re.sub(r"\W+", "_", f"{scheme}://{hostname}")
+ *
+ * `\W` is Python's and JS's "not a word character", so the two agree, and the
+ * `+` matters: runs collapse to a SINGLE underscore. `https://a.b.com/x` is
+ * `https_a_b_com`, not `https___a_b_com`. Note this is the scheme+host only —
+ * the path is discarded, so every page on a domain shares one icon.
+ *
+ * @param {string} url
+ * @returns {string} "" when no hostname can be read
+ */
+export function faviconBaseName(url) {
+  if (!url) return "";
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "";
+  }
+  if (!parsed.hostname) return "";
+  // \W+ -> _ over "scheme://host", exactly as Linkding does it.
+  return `${parsed.protocol}//${parsed.hostname}`.replace(/[^A-Za-z0-9_]+/g, "_");
+}
+
+/**
+ * SHA-256 of a string, lowercase hex.
+ *
+ * Hand-rolled, which needs justifying: the ONLY thing this feeds is
+ * linkding-ssg's shard bucket, the first byte of sha256(filename). That has to
+ * work on an INSECURE origin too. crypto.subtle exists only in secure
+ * contexts, so a native-only implementation silently produces no shard -- and
+ * therefore no favicons at all -- on a plain-http dev server (`make dev`, a LAN
+ * preview). A blogroll that looks broken locally is far worse than forty lines
+ * of arithmetic here.
+ *
+ * This is not security code. It computes a bucket index, so the threat model is
+ * "did I get the algorithm right", not side channels. The bit-twiddling is
+ * FIPS 180-4 verbatim and is checked against published vectors.
+ */
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+  0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+  0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+  0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+  0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+const rotr = (x, n) => ((x >>> n) | (x << (32 - n))) >>> 0;
+
+function sha256Hex(str) {
+  const bytes = new TextEncoder().encode(str);
+  const bitLen = bytes.length * 8;
+  // Pad to 0x80, zeros, then the 64-bit big-endian bit length. Round UP to the
+  // next whole 64-byte block -- the `+63` before the shift is load-bearing. A
+  // plain `((len + 9) >> 6) + 1` over-allots a whole extra block for the exact
+  // multiples (len = 55, 119, ...) where the length already fits: at len 55 the
+  // message plus the 0x80 marker is 56 bytes and the length needs 8 more, which
+  // is precisely 64.
+  const total = ((bytes.length + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, Math.floor(bitLen / 0x100000000), false);
+  dv.setUint32(total - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const w = new Uint32Array(64);
+
+  for (let off = 0; off < total; off += 64) {
+    for (let t = 0; t < 16; t++) w[t] = dv.getUint32(off + t * 4, false);
+    for (let t = 16; t < 64; t++) {
+      const x = w[t - 15], y = w[t - 2];
+      const s0 = (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) >>> 0;
+      const s1 = (rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10)) >>> 0;
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let t = 0; t < 64; t++) {
+      const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+      const ch = ((e & f) ^ (~e & g)) >>> 0;
+      const t1 = (h + S1 + ch + SHA256_K[t] + w[t]) >>> 0;
+      const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+      const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7]
+    .map((x) => x.toString(16).padStart(8, "0"))
+    .join("");
+}
+
+/**
+ * Shard directory for a favicon filename.
+ *
+ * linkding-ssg shards assets by the first byte of sha256(filename), hex
+ * encoded (asset_path.go: ShardedAssetPath). The FILENAME is hashed, not the
+ * URL: the URL-derived filename has already collapsed every page on a domain to
+ * one name, so hashing the name preserves that grouping.
+ *
+ * Native crypto.subtle is preferred when present (it is faster and obviously
+ * correct); the pure-JS path is the fallback that keeps insecure origins --
+ * `make dev`, a plain-http preview -- working at all. Both paths are asserted
+ * to agree in the tests.
+ *
+ * @param {string} filename
+ * @returns {Promise<string>} two hex characters, or "" when unavailable
+ */
+export async function faviconShard(filename) {
+  if (!filename) return "";
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  if (subtle) {
+    try {
+      const digest = await subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(filename),
+      );
+      return Array.from(new Uint8Array(digest).slice(0, 1))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    } catch {
+      // Fall through to the JS path rather than losing the icon.
+    }
+  }
+  try {
+    return sha256Hex(filename).slice(0, 2);
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Candidate favicon URLs for a base name, most likely first.
+ *
+ * The extension cannot be derived -- Linkding names the file from the response
+ * content-type -- so both are offered and the browser picks whichever resolves.
+ * The shard is recomputed per extension because it is derived from the full
+ * filename, extension included.
+ *
+ * @returns {Promise<string[]>} possibly empty when no digest is available
+ */
+async function faviconCandidates(baseName, origin) {
+  const urls = [];
+  for (const ext of FAVICON_EXTENSIONS) {
+    const filename = `${baseName}.${ext}`;
+    const shard = await faviconShard(filename);
+    if (!shard) break; // no digest (should not happen now) -- offer nothing
+    urls.push(`${origin}/static/assets/${shard}/${filename}`);
+  }
+  return urls;
+}
+
+/**
+ * Load the first candidate that resolves, or "" if none do.
+ *
+ * Uses an <img>, NOT fetch. This is not an optimisation -- it is the whole
+ * correction. An image is not CORS-governed: `links.lmorchard.com` serves
+ * /static/assets/** with no Access-Control-Allow-Origin (only the *.opml rule
+ * carries one), so a `fetch` probe threw an opaque TypeError on EVERY entry and
+ * every icon was silently discarded. Displaying an image needs no such header,
+ * so the load cannot be blocked by the missing one.
+ *
+ * The cost of that choice: a failed image gives no status. When all candidates
+ * fail, "404" and "blocked" are indistinguishable, so the diagnosis is reported
+ * as "not loaded" rather than guessed. That trade is worth taking -- the
+ * previous design could tell them apart and used that precision to conclude,
+ * wrongly, that no icons existed.
+ *
+ * onerror on a real <img> is also exactly one request per candidate, which is
+ * what the browser does anyway. The earlier objection to an onerror "cascade"
+ * assumed the element would be left in the DOM to retry; it is not.
+ */
+function loadFavicon(urls, signal) {
+  if (!urls.length) return Promise.resolve("");
+  return new Promise((resolve) => {
+    let i = 0;
+    const tryNext = () => {
+      if (signal && signal.aborted) return resolve("");
+      if (i >= urls.length) return resolve("");
+      const url = urls[i++];
+      const img = new Image();
+      img.onload = () => resolve(url);
+      img.onerror = tryNext;
+      img.referrerPolicy = "no-referrer";
+      img.src = url;
+    };
+    tryNext();
+  });
+}
+
+// Resolved `${origin}|${baseName}` -> url, with "" meaning "none of the
+// candidates loaded". Shared so a re-render or a second element on the page
+// does not re-issue the same image requests.
+//
+// A negative entry IS cached here, unlike under the old fetch-probe design. With
+// an <img> there is no "blocked" state to confuse with "missing" -- a failed
+// image is a failed image -- so caching the outcome is sound, and the earlier
+// objection (do not cache a transient header fault) no longer applies.
+const faviconCache = new Map();
+
+function emptyDiagnostics() {
+  return {
+    attempted: 0, // base names considered
+    loaded: 0, // icons that resolved
+    missing: 0, // base names where no candidate loaded
+    cached: 0, // base names answered from the cache
+    candidates: 0, // <img> requests issued
+    sample: [], // a few URLs, for inspecting what was actually attempted
+  };
+}
+
+/**
+ * Attach faviconUrl to each entry.
+ *
+ * Cached base names are applied without touching the network at all, so the
+ * very first render on a page bears the requests and later ones are free.
+ */
+async function annotateFavicons(entries, origin, signal, diag) {
+  if (!origin) return entries;
+  const bases = [
+    ...new Set(entries.map((e) => faviconBaseName(e.htmlUrl)).filter(Boolean)),
+  ];
+
+  const resolved = await Promise.all(
+    bases.map(async (base) => {
+      const key = `${origin}|${base}`;
+      diag.attempted++;
+      if (faviconCache.has(key)) {
+        diag.cached++;
+        const hit = faviconCache.get(key);
+        if (hit) diag.loaded++;
+        else diag.missing++;
+        return [base, hit];
+      }
+      const urls = await faviconCandidates(base, origin);
+      diag.candidates += urls.length;
+      if (urls.length && diag.sample.length < 3) diag.sample.push(urls[0]);
+      const found = await loadFavicon(urls, signal);
+      if (signal && signal.aborted) return [base, ""];
+      faviconCache.set(key, found);
+      if (found) diag.loaded++;
+      else diag.missing++;
+      return [base, found];
+    }),
+  );
+
+  const byBase = new Map(resolved);
+  for (const e of entries) {
+    e.faviconUrl = byBase.get(faviconBaseName(e.htmlUrl)) || "";
+  }
+  return entries;
+}
+
+/**
+ * Read an attribute, trimmed. Real feed exports carry stray whitespace.
+ */
 function attr(el, name) {
   const v = el.getAttribute && el.getAttribute(name);
   return v == null ? "" : String(v).trim();
@@ -191,7 +472,7 @@ function sortByFreshness(list, stalestFirst) {
 
 export class BlogrollOpml extends HTMLElement {
   static get observedAttributes() {
-    return ["src", "sort", "max", "dormant-days"];
+    return ["src", "sort", "max", "dormant-days", "favicons", "favicon-origin"];
   }
 
   connectedCallback() {
@@ -333,6 +614,24 @@ export class BlogrollOpml extends HTMLElement {
     for (const e of list) {
       const li = document.createElement("li");
 
+      // The favicon precedes the link so it reads as a bullet for the entry.
+      // Rendered only when a probe confirmed the file exists, so there is never
+      // a broken-image placeholder.
+      if (e.faviconUrl) {
+        const img = document.createElement("img");
+        img.className = "blogroll-favicon";
+        img.setAttribute("src", e.faviconUrl);
+        // Decorative: the title carries the meaning, so an empty alt keeps it
+        // out of the accessibility tree rather than doubling every name.
+        img.setAttribute("alt", "");
+        img.setAttribute("width", "16");
+        img.setAttribute("height", "16");
+        img.setAttribute("loading", "lazy");
+        // The icon may be waiting on a late probe; decode off the main thread.
+        img.setAttribute("decoding", "async");
+        li.appendChild(img);
+      }
+
       const a = document.createElement("a");
       // setAttribute rather than the reflected .href/.rel properties, so the
       // markup is exactly what was asked for and does not depend on property
@@ -365,6 +664,78 @@ export class BlogrollOpml extends HTMLElement {
     }
 
     this.replaceChildren(ul);
+
+    // Icons are added AFTER the list is on screen, on purpose: the list is the
+    // content and must not wait on 166 probe round-trips. Each icon is prepended
+    // to its own <li> once its URL resolves, so entries appear immediately and
+    // gain a bullet a moment later. A probe that finds nothing leaves the entry
+    // exactly as it was.
+    this._addFavicons(list, ul);
+  }
+
+  /**
+   * Patch resolved favicons into an already-rendered list, without re-ordering
+   * or re-building anything. Failures are dropped: no icon is not an error --
+   * but the reason is recorded, because "none exist" and "all were blocked"
+   * look identical otherwise.
+   */
+  async _addFavicons(list, ul) {
+    if (attr(this, "favicons") === "off") {
+      this._setFaviconDiagnostics(emptyDiagnostics(), "off");
+      return;
+    }
+    const origin = attr(this, "favicon-origin") || FAVICON_ORIGIN;
+
+    // A re-render must not have two passes racing to insert icons into the same
+    // <li>. Abort the previous pass rather than letting it land late.
+    if (this._faviconPass) this._faviconPass.abort();
+    const ac = typeof AbortController === "function" ? new AbortController() : null;
+    this._faviconPass = ac;
+
+    const diag = emptyDiagnostics();
+    try {
+      await annotateFavicons(list, origin, ac ? ac.signal : undefined, diag);
+    } catch {
+      return; // nothing to add; the list stands
+    }
+    if (ac && ac.signal.aborted) return; // superseded by a newer render
+
+    const items = ul.children;
+    let inserted = 0;
+    for (let i = 0; i < list.length && i < items.length; i++) {
+      const url = list[i].faviconUrl;
+      if (!url) continue;
+      const li = items[i];
+      // Guard against a second pass (an attribute change re-rendering) adding a
+      // duplicate icon to the same item.
+      if (li.querySelector && li.querySelector(".blogroll-favicon")) continue;
+      const img = document.createElement("img");
+      img.className = "blogroll-favicon";
+      img.setAttribute("src", url);
+      img.setAttribute("alt", "");
+      img.setAttribute("width", "16");
+      img.setAttribute("height", "16");
+      img.setAttribute("loading", "lazy");
+      img.setAttribute("decoding", "async");
+      li.insertBefore(img, li.firstChild);
+      inserted++;
+    }
+    this._setFaviconDiagnostics(diag, inserted ? "ready" : "none");
+  }
+
+  /**
+   * Publish the outcome of the last favicon pass.
+   *
+   * On the element (for a console or a script) and as data attributes (for a
+   * quick `document.querySelector`). This is the affordance that was missing:
+   * a page of icon-less entries previously gave no way to tell a failed icon
+   * load from a blogroll whose sites genuinely have no icons.
+   */
+  _setFaviconDiagnostics(diag, state) {
+    this.faviconDiagnostics = { ...diag, state };
+    this.setAttribute("data-favicons", state);
+    this.setAttribute("data-favicons-loaded", String(diag.loaded ?? 0));
+    this.setAttribute("data-favicons-missing", String(diag.missing ?? 0));
   }
 
   _setState(state, err) {
