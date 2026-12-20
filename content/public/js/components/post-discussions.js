@@ -636,23 +636,26 @@ if (typeof HTMLElement !== "undefined") {
       if (!parsed) return null;
       const { origin, statusId } = parsed;
 
-      // Try standard Mastodon JSON API first; GoToSocial locks /api/v1/* with 401
-      // and falls back seamlessly to its CORS-enabled HTML thread page.
-      try {
-        const statusResp = await fetch(`${origin}/api/v1/statuses/${encodeURIComponent(statusId)}`);
-        if (statusResp.ok) {
-          const statusJson = await statusResp.json();
-          let contextJson = { descendants: [] };
-          try {
-            const ctxResp = await fetch(`${origin}/api/v1/statuses/${encodeURIComponent(statusId)}/context`);
-            if (ctxResp.ok) contextJson = await ctxResp.json();
-          } catch {
-            // Keep status card even if context fails.
+      // Numeric IDs belong to Mastodon/Pleroma/Akkoma JSON APIs; alphanumeric
+      // ULIDs belong to GoToSocial, which locks /api/v1/* with 401 and exposes
+      // CORS-enabled public HTML threads instead.
+      if (/^\d+$/.test(statusId)) {
+        try {
+          const statusResp = await fetch(`${origin}/api/v1/statuses/${encodeURIComponent(statusId)}`);
+          if (statusResp.ok) {
+            const statusJson = await statusResp.json();
+            let contextJson = { descendants: [] };
+            try {
+              const ctxResp = await fetch(`${origin}/api/v1/statuses/${encodeURIComponent(statusId)}/context`);
+              if (ctxResp.ok) contextJson = await ctxResp.json();
+            } catch {
+              // Keep status card even if context fails.
+            }
+            return normalizeMastodonApiThread(statusJson, contextJson, statusUrl);
           }
-          return normalizeMastodonApiThread(statusJson, contextJson, statusUrl);
+        } catch {
+          // Fall through to HTML thread fetch.
         }
-      } catch {
-        // Fall through to HTML thread fetch.
       }
 
       const htmlResp = await fetch(statusUrl);
@@ -771,6 +774,9 @@ if (typeof HTMLElement !== "undefined") {
           const r = await fetch(`${t.origin}/api/v3/comment/list?post_id=${encodeURIComponent(t.postId)}&sort=Old&limit=50`);
           if (!r.ok) return { thread: t, list: [] };
           const json = await r.json();
+          if (!t.communityName && json?.comments?.[0]?.community?.name) {
+            t.communityName = json.comments[0].community.name;
+          }
           return {
             thread: t,
             list: normalizeLemmyComments(json, t),
