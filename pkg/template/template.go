@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -119,6 +120,70 @@ type Manager struct {
 	templates   map[string]*template.Template
 }
 
+type DiscussionVenue struct {
+	Key   string
+	Label string
+	URL   string
+}
+
+var venueLabels = map[string]string{
+	"mastodon":   "Mastodon",
+	"fediverse":  "Fediverse",
+	"gts":        "GoToSocial",
+	"lemmy":      "Lemmy",
+	"lobsters":   "Lobste.rs",
+	"hackernews": "Hacker News",
+	"hn":         "Hacker News",
+	"bluesky":    "Bluesky",
+	"reddit":     "Reddit",
+}
+
+var venueOrder = map[string]int{
+	"mastodon":   1,
+	"fediverse":  2,
+	"gts":        3,
+	"lemmy":      4,
+	"lobsters":   5,
+	"hackernews": 6,
+	"hn":         7,
+	"bluesky":    8,
+}
+
+func discussionVenues(m map[string]string) []DiscussionVenue {
+	if len(m) == 0 {
+		return nil
+	}
+	venues := make([]DiscussionVenue, 0, len(m))
+	for k, u := range m {
+		key := strings.ToLower(strings.TrimSpace(k))
+		url := strings.TrimSpace(u)
+		if key == "" || url == "" {
+			continue
+		}
+		label, ok := venueLabels[key]
+		if !ok {
+			label = strings.ToUpper(key[:1]) + key[1:]
+		}
+		venues = append(venues, DiscussionVenue{
+			Key:   key,
+			Label: label,
+			URL:   url,
+		})
+	}
+	sort.Slice(venues, func(i, j int) bool {
+		oi, okI := venueOrder[venues[i].Key]
+		oj, okJ := venueOrder[venues[j].Key]
+		if okI && okJ && oi != oj {
+			return oi < oj
+		}
+		if okI != okJ {
+			return okI
+		}
+		return venues[i].Key < venues[j].Key
+	})
+	return venues
+}
+
 func funcMap() template.FuncMap {
 	return template.FuncMap{
 		"safeHTML": func(s string) template.HTML {
@@ -133,6 +198,7 @@ func funcMap() template.FuncMap {
 		"hasPrefix": func(s, prefix string) bool {
 			return strings.HasPrefix(s, prefix)
 		},
+		"discussionVenues": discussionVenues,
 		"wordCount": func(body string) int {
 			stripped := reStripHTML.ReplaceAllString(body, " ")
 			words := strings.Fields(stripped)

@@ -85,3 +85,66 @@ func TestEmbeddedTemplatesAndEject(t *testing.T) {
 		t.Errorf("expected custom base prefix, got: %s", buf.String()[:30])
 	}
 }
+
+func TestRenderPostDiscussions(t *testing.T) {
+	mgr, err := NewManager("")
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	p := &post.Post{
+		Title: "Fediverse Post",
+		Date:  time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC),
+		Path:  "2026/12/20/fediverse-post",
+		Year:  "2026",
+		Month: "12",
+		Day:   "20",
+		Type:  "entry",
+		HTML:  "<p>Post body</p>",
+		Discussions: map[string]string{
+			"lobsters": "https://lobste.rs/s/abc123",
+			"lemmy":    "https://lemmy.world/post/55660180",
+			"mastodon": "https://gts.lmorchard.com/@blog/statuses/01MA5",
+		},
+	}
+
+	data := PostViewData{
+		CommonData: CommonData{
+			Site: SiteConfig{
+				Title:           "blog.lmorchard.com",
+				AbsoluteBaseURL: "https://blog.lmorchard.com",
+				Author:          AuthorConfig{FullName: "Les Orchard"},
+			},
+			Page: PageMeta{Title: "Fediverse Post"},
+		},
+		Post: p,
+	}
+
+	var buf bytes.Buffer
+	if err := mgr.RenderPost(&buf, data); err != nil {
+		t.Fatalf("RenderPost failed: %v", err)
+	}
+	out := buf.String()
+
+	for _, want := range []string{
+		`<post-discussions`,
+		`url="https://blog.lmorchard.com/2026/12/20/fediverse-post/"`,
+		`data-venue-mastodon="https://gts.lmorchard.com/@blog/statuses/01MA5"`,
+		`data-venue-lemmy="https://lemmy.world/post/55660180"`,
+		`data-venue-lobsters="https://lobste.rs/s/abc123"`,
+		`>Mastodon</a>`,
+		`>Lemmy</a>`,
+		`>Lobste.rs</a>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected rendered post to contain %q", want)
+		}
+	}
+
+	idxMasto := strings.Index(out, ">Mastodon</a>")
+	idxLemmy := strings.Index(out, ">Lemmy</a>")
+	idxLobsters := strings.Index(out, ">Lobste.rs</a>")
+	if !(idxMasto < idxLemmy && idxLemmy < idxLobsters) {
+		t.Errorf("expected venue order Mastodon < Lemmy < Lobste.rs, got %d, %d, %d", idxMasto, idxLemmy, idxLobsters)
+	}
+}

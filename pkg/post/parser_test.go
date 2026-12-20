@@ -188,3 +188,45 @@ Should stay outside flow wrapper.
 		t.Fatalf("expected .pullquote-flow to close before next heading, got:\n%s", html)
 	}
 }
+
+func TestParsePostDiscussionsFrontmatter(t *testing.T) {
+	tmpDir := t.TempDir()
+	postFile := filepath.Join(tmpDir, "2026-12-20-discussions.md")
+	content := `---
+title: Discussions Test
+discussions:
+  lemmy: https://lemmy.world/post/55660180
+  mastodon: https://gts.lmorchard.com/@blog/statuses/01MA5WDXQXXB76QB7SXQH2V0D1
+  lobsters: https://lobste.rs/s/0tev1o
+  ignored_empty: ""
+  bad_scheme: javascript:alert(1)
+---
+
+Hello world.
+`
+	if err := os.WriteFile(postFile, []byte(content), 0644); err != nil {
+		t.Fatalf("failed to write test post: %v", err)
+	}
+
+	posts, err := ParsePostFile(postFile, "https://blog.lmorchard.com")
+	if err != nil {
+		t.Fatalf("ParsePostFile failed: %v", err)
+	}
+	if len(posts) != 1 {
+		t.Fatalf("expected 1 post, got %d", len(posts))
+	}
+
+	d := posts[0].Discussions
+	if len(d) != 3 {
+		t.Fatalf("expected 3 sanitized discussion URLs, got %v", d)
+	}
+	if d["lemmy"] != "https://lemmy.world/post/55660180" {
+		t.Errorf("unexpected lemmy URL: %q", d["lemmy"])
+	}
+	if d["mastodon"] != "https://gts.lmorchard.com/@blog/statuses/01MA5WDXQXXB76QB7SXQH2V0D1" {
+		t.Errorf("unexpected mastodon URL: %q", d["mastodon"])
+	}
+	if d["lobsters"] != "https://lobste.rs/s/0tev1o" {
+		t.Errorf("unexpected lobsters URL: %q", d["lobsters"])
+	}
+}

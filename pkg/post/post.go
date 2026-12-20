@@ -14,8 +14,9 @@ type Post struct {
 	Tags             []string `yaml:"tags" json:"tags"`
 	Thumbnail        string   `yaml:"thumbnail" json:"thumbnail"`
 	Summary          string   `yaml:"summary" json:"summary"`
-	Draft            bool     `yaml:"draft" json:"draft"`
-	CommentsArchived bool     `yaml:"comments_archived" json:"comments_archived"`
+	Draft            bool              `yaml:"draft" json:"draft"`
+	CommentsArchived bool              `yaml:"comments_archived" json:"comments_archived"`
+	Discussions      map[string]string `yaml:"discussions" json:"discussions,omitempty"`
 
 	// Derived / structural fields
 	Year         string   `json:"year"`
@@ -47,6 +48,7 @@ type FrontmatterData struct {
 	Tags             interface{} `yaml:"tags"`
 	Thumbnail        string      `yaml:"thumbnail"`
 	Summary          string      `yaml:"summary"`
-	Draft            bool        `yaml:"draft"`
-	CommentsArchived bool        `yaml:"comments_archived"`
+	Draft            bool              `yaml:"draft"`
+	CommentsArchived bool              `yaml:"comments_archived"`
+	Discussions      map[string]string `yaml:"discussions"`
 }
