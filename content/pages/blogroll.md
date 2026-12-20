@@ -16,11 +16,15 @@ rebuilding the blog.
 
 It's ordered by how recently each blog last posted — newest first. That date
 comes from [feedspool](https://feedspool.lmorchard.com/), which polls every feed
-here, and is written into the OPML when it's generated. A feed that publishes
-nothing for a long time drifts toward the bottom; the ones at the top are the
-ones actively being written today.
+here, and is written into the OPML when it's generated. The ones at the top are
+the ones actively being written today.
+
+Feeds that have published nothing in two years are left off the list. They're
+still in [Linkding](https://links.lmorchard.com/) and still in the
+[OPML](https://links.lmorchard.com/blogroll.opml) — only this page hides them,
+by a `dormant-days="730"` attribute on the element below.
 
 If the list looks empty, the OPML hasn't been fetched — the file itself is always
 readable at the link above, and any feed reader can subscribe to it.
 
-<blogroll-opml src="https://links.lmorchard.com/blogroll.opml" sort="freshness"></blogroll-opml>
+<blogroll-opml src="https://links.lmorchard.com/blogroll.opml" sort="freshness" dormant-days="730"></blogroll-opml>

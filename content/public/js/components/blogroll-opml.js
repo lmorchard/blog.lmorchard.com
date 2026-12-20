@@ -152,6 +152,18 @@ export function relativeAge(iso, now = Date.now()) {
 }
 
 /**
+ * Age of a timestamp in days, or null when it is absent or unparseable.
+ * @param {string} iso
+ * @returns {number|null}
+ */
+export function ageInDays(iso) {
+  if (!iso) return null;
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return null;
+  return (Date.now() - then) / 86400000;
+}
+
+/**
  * Order by last-post time.
  *
  * Entries with no date sink to the end in BOTH directions rather than sorting
@@ -179,7 +191,7 @@ function sortByFreshness(list, stalestFirst) {
 
 export class BlogrollOpml extends HTMLElement {
   static get observedAttributes() {
-    return ["src", "sort", "max"];
+    return ["src", "sort", "max", "dormant-days"];
   }
 
   connectedCallback() {
@@ -192,6 +204,23 @@ export class BlogrollOpml extends HTMLElement {
 
   get _src() {
     return (this.getAttribute("src") || "").trim();
+  }
+
+  /**
+   * Report how many entries a dormancy filter removed.
+   *
+   * Counted and exposed rather than silent: a filtered list gives no hint that
+   * anything is missing, and the deadline that decides it is a judgement call.
+   * An operator should be able to see that three feeds were dropped, and the
+   * count makes it testable that filtering happened at all.
+   */
+  _setDormantCount(removed) {
+    this.dormantRemoved = removed;
+    if (removed > 0) {
+      this.setAttribute("data-dormant-removed", String(removed));
+    } else {
+      this.removeAttribute("data-dormant-removed");
+    }
   }
 
   async _load() {
@@ -250,13 +279,37 @@ export class BlogrollOpml extends HTMLElement {
     let list = entries.filter((e) => e.title);
     const sort = this.getAttribute("sort") || "";
 
-    // Sorts that depend on freshness are only meaningful when the document
-    // carried it. Asking for `freshness` over an OPML with no annotations would
-    // silently emit an arbitrary order, so it falls back to title instead --
-    // a stable, explainable order is better than one nothing can account for.
-    const wantsFreshness = sort === "freshness" || sort === "staleness";
+    // Sorts and filters that depend on freshness are only meaningful when the
+    // document carried it. Asking for `freshness` over an OPML with no
+    // annotations would silently emit an arbitrary order, and applying a
+    // dormancy filter with no dates would drop every entry -- so both fall back
+    // to the unannotated behaviour instead. Degrading to "show everything" is
+    // the only safe direction: an empty blogroll is a worse failure than a
+    // stale one.
     const hasFreshness = list.some((e) => e.lastPost);
+    const wantsFreshness = sort === "freshness" || sort === "staleness";
     const effectiveSort = wantsFreshness && !hasFreshness ? "title" : sort;
+
+    // Filter dormant entries out entirely, rather than merely sorting them
+    // last. On the standalone page the point is a list worth reading, and a
+    // feed that has published nothing for years is not part of that.
+    const dormantDays = parseInt(this.getAttribute("dormant-days") || "0", 10);
+    let dormantRemoved = 0;
+    if (hasFreshness && Number.isFinite(dormantDays) && dormantDays > 0) {
+      const kept = [];
+      for (const e of list) {
+        // An entry with no date is kept: "unknown" is not "dormant", and
+        // dropping it would hide a live feed just because its date is missing.
+        const age = ageInDays(e.lastPost);
+        if (age !== null && age >= dormantDays) {
+          dormantRemoved++;
+          continue;
+        }
+        kept.push(e);
+      }
+      list = kept;
+    }
+    this._setDormantCount(dormantRemoved);
 
     if (effectiveSort === "title") {
       list = [...list].sort((a, b) => a.title.localeCompare(b.title));
