@@ -147,4 +147,10 @@ func TestRenderPostDiscussions(t *testing.T) {
 	if !(idxMasto < idxLemmy && idxLemmy < idxLobsters) {
 		t.Errorf("expected venue order Mastodon < Lemmy < Lobste.rs, got %d, %d, %d", idxMasto, idxLemmy, idxLobsters)
 	}
+
+	idxRemark := strings.Index(out, `id="remark42"`)
+	idxDiscussions := strings.Index(out, `<post-discussions`)
+	if idxRemark == -1 || idxDiscussions == -1 || idxRemark > idxDiscussions {
+		t.Errorf("expected #remark42 before <post-discussions>, got %d vs %d", idxRemark, idxDiscussions)
+	}
 }

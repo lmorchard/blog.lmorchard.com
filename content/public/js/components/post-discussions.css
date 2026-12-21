@@ -3,9 +3,9 @@
 
 post-discussions {
   display: block;
-  margin-bottom: 1.75em;
-  padding-bottom: 1.25em;
-  border-bottom: 1px solid var(--theme-border-subtle);
+  margin-top: 1.75em;
+  padding-top: 1.25em;
+  border-top: 1px solid var(--theme-border-subtle);
   font-size: 0.94em;
 }
 
@@ -121,18 +121,33 @@ post-discussions .pd-list {
 
 post-discussions .pd-item {
   --pd-depth: 0;
+  --pd-accent: var(--theme-border);
   margin-left: calc(min(var(--pd-depth), 4) * 1.25em);
-  padding: 0.75em 0.9em;
+  padding: 0.65em 0.85em;
   border-radius: 6px;
   border: 1px solid var(--theme-border-subtle);
-  background-color: var(--theme-bg-translucent);
+  border-left: 3px solid color-mix(in srgb, var(--pd-accent) 65%, var(--theme-border-subtle));
+  background-color: var(--theme-surface-well);
+}
+
+post-discussions .pd-item[data-source="mastodon"] {
+  --pd-accent: var(--hue-purple, #bd93f9);
+}
+
+post-discussions .pd-item[data-source="lemmy"] {
+  --pd-accent: var(--hue-green, #50fa7b);
+}
+
+post-discussions .pd-item[data-source="webmention"] {
+  --pd-accent: var(--hue-cyan, #8be9fd);
 }
 
 post-discussions .pd-item-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.4em 0.6em;
+  gap: 0.45em;
+  min-width: 0;
   margin-bottom: 0.45em;
   font-size: 0.88em;
 }
@@ -147,6 +162,11 @@ post-discussions .pd-avatar {
 }
 
 post-discussions .pd-author {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   color: var(--theme-text);
   text-decoration: none;
@@ -158,23 +178,32 @@ post-discussions .pd-author:hover {
 }
 
 post-discussions .pd-handle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--theme-font-family-mono, monospace);
   font-size: 0.86em;
   color: var(--theme-text-muted);
 }
 
 post-discussions .pd-source-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-family: var(--theme-font-family-mono, monospace);
   font-size: 0.78em;
   padding: 0.08em 0.42em;
   border-radius: 3px;
   border: 1px solid var(--theme-border-subtle);
-  background-color: var(--theme-surface-well);
+  background-color: var(--theme-bg);
   color: var(--theme-text-muted);
 }
 
 post-discussions .pd-time {
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-family: var(--theme-font-family-mono, monospace);
   font-size: 0.8em;
   color: var(--theme-text-faint);
@@ -187,7 +216,10 @@ post-discussions .pd-time:hover {
 }
 
 post-discussions .pd-body {
-  line-height: 1.5;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.88em;
+  line-height: 1.48;
+  color: color-mix(in srgb, var(--theme-text) 85%, transparent);
   overflow-wrap: anywhere;
 }
 

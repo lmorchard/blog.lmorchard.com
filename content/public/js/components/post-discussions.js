@@ -978,6 +978,9 @@ if (typeof HTMLElement !== "undefined") {
         for (const c of comments) {
           const li = document.createElement("li");
           li.className = "pd-item";
+          if (c.source) {
+            li.dataset.source = c.source;
+          }
           if (c.depth > 0) {
             li.style.setProperty("--pd-depth", String(c.depth));
           }
@@ -1008,6 +1011,7 @@ if (typeof HTMLElement !== "undefined") {
             const handleEl = document.createElement("span");
             handleEl.className = "pd-handle";
             handleEl.textContent = c.authorHandle;
+            handleEl.title = c.authorHandle;
             head.appendChild(handleEl);
           }
 
