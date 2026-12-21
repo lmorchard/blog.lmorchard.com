@@ -9,7 +9,7 @@ import "./js/sticky-title.js";
 import "./js/fit-nav.js";
 import "./js/fit-tagline.js";
 
-import { init as componentLazyLoaderInit } from "./js/component-lazy-loader.js";
+import { init as componentLazyLoaderInit } from "./js/component-lazy-loader.js?v=2";
 import { init as searchInit } from "./js/search.js";
 import { init as highlightInit } from "./js/highlight-loader.js";
 

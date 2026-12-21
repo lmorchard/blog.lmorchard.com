@@ -20,7 +20,7 @@
 // no framework, no shadow DOM — the markup stays plain and crawlable.
 
 const stylesheets = [
-  "/js/components/blogroll-opml.css",
+  "/js/components/blogroll-opml.css?v=2",
 ];
 stylesheets.forEach((href) => {
   const linkElement = document.createElement("link");
