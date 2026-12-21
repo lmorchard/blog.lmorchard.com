@@ -16,23 +16,82 @@
    - Defaults to dark if system prefers dark (unless user forced light via data-theme="light")
    - Also activates when user explicitly toggles data-theme="dark" */
 
-/* --- Blogroll (index band, and the standalone /blogroll/ page) ---------------
+/* --- Blogroll (index sidebar, and the standalone /blogroll/ page) ------------
    The list itself lives in Linkding and is read at runtime by <blogroll-opml>,
    so this only styles it. The element's own stylesheet (blogroll-opml.css) is
    injected by the component; the rules here are about where it sits.
 
-   On the index this is a band above the post list, not a true sidebar. The
-   sheet's column geometry (.content-grid) is grid-only at >=1200px and its
-   named grid columns are defined on :root, i.e. viewport-scoped, so an <aside>
-   only reads as a sidebar inside its own top-level content grid. A persistent
-   index sidebar would mean restructuring that layout; a band gets the list onto
-   the index without touching it. */
+   On the index (<div class="index-layout">):
+   - Below 1200px there are no gutters, so the blogroll sits at the bottom
+     below the post list inside the main column.
+   - At >=1200px .index-layout establishes the same named grid columns as
+     .content-grid, allowing .post-list to span full-start/full-end (so each
+     post's own .content-grid and left-gutter thumbnail align identically) while
+     .blogroll-sidebar sits in the right gutter (main-end / full-end) clear of
+     the sheet's right edge. */
+.index-layout {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.index-layout > .post-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .blogroll-sidebar {
+  width: 100%;
   max-width: min(70ch, 100%);
   margin: 0 auto var(--row-gap);
-  padding: 0 var(--layout-padding) var(--row-gap);
+  padding: var(--row-gap) var(--layout-padding);
   box-sizing: border-box;
-  border-bottom: 1px solid var(--theme-border-subtle);
+  border-top: none;
+  border-bottom: none;
+}
+
+@media (min-width: 1200px) {
+  .index-layout {
+    display: grid;
+    width: var(--grid-width);
+    column-gap: var(--column-gap);
+    grid-template-columns: var(--layout-grid-columns);
+  }
+
+  .index-layout > .post-list {
+    display: block;
+    width: auto;
+    grid-column: full-start / full-end;
+    grid-row: 1;
+  }
+
+  .blogroll-sidebar {
+    grid-column: main-end / full-end;
+    grid-row: 1;
+    align-self: start;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    margin: 2em 0 0 calc(var(--sheet-padding) / 2 - var(--column-gap) + 0.75em);
+    padding: 0.9em 1em 1em;
+    font-size: 0.9em;
+    border: none;
+  }
+
+  html.maze-ready .blogroll-sidebar {
+    background-color: var(--theme-background-color);
+    border: 1px solid var(--sheet-edge);
+    box-shadow: var(--surface-shadow-sm);
+  }
+}
+
+@media (min-width: 1600px) {
+  .index-layout {
+    grid-template-columns: var(--layout-grid-columns-xl);
+  }
 }
 
 .blogroll-sidebar h2 {
