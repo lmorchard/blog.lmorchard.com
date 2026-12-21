@@ -36,6 +36,6 @@ async function handleIntersections(entries, observerRef) {
     imported[name] = true;
 
     console.debug(`Lazy loading component: ${name}`);
-    await import(`./components/${name}.js?v=2`);
+    await import(`./components/${name}.js?v=3`);
   }
 }

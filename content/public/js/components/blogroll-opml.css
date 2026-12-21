@@ -104,6 +104,19 @@ blogroll-opml .blogroll-age {
   flex: 0 0 auto;
 }
 
+/* Optional two-column grid for standalone pages with room across `main`. */
+@media (min-width: 700px) {
+  blogroll-opml[columns="2"] ul.blogroll {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45em 1.75em;
+  }
+
+  blogroll-opml[columns="2"] ul.blogroll li {
+    margin: 0;
+  }
+}
+
 /* A refresh in progress should not flicker the list or shift the layout. The
    previous list stays in place until the new one is ready. */
 blogroll-opml[data-state="loading"] ul.blogroll {

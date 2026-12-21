@@ -27,4 +27,4 @@ by a `dormant-days="730"` attribute on the element below.
 If the list looks empty, the OPML hasn't been fetched — the file itself is always
 readable at the link above, and any feed reader can subscribe to it.
 
-<blogroll-opml src="https://links.lmorchard.com/blogroll.opml" sort="freshness" dormant-days="730"></blogroll-opml>
+<blogroll-opml src="https://links.lmorchard.com/blogroll.opml" sort="freshness" dormant-days="730" columns="2"></blogroll-opml>
