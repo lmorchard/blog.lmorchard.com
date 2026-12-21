@@ -150,7 +150,7 @@ func TestRenderPostDiscussions(t *testing.T) {
 
 	idxRemark := strings.Index(out, `id="remark42"`)
 	idxDiscussions := strings.Index(out, `<post-discussions`)
-	if idxRemark == -1 || idxDiscussions == -1 || idxRemark > idxDiscussions {
-		t.Errorf("expected #remark42 before <post-discussions>, got %d vs %d", idxRemark, idxDiscussions)
+	if idxRemark == -1 || idxDiscussions == -1 || idxDiscussions > idxRemark {
+		t.Errorf("expected <post-discussions> before #remark42, got %d vs %d", idxDiscussions, idxRemark)
 	}
 }
