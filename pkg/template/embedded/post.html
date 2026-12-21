@@ -55,6 +55,21 @@
   {{if and (not .Post.CommentsArchived) (not .Post.Draft)}}
   <section class="comments" id="comments">
     <div id="remark42">Comments loading...</div>
+    <post-discussions
+      url="{{.Site.AbsoluteBaseURL}}/{{.Post.Path}}/"
+      data-mastodon-feed="https://gts.lmorchard.com/@blog/feed.rss"
+      data-lemmy-instance="https://lemmy.world"
+      {{range discussionVenues .Post.Discussions}}data-venue-{{.Key}}="{{.URL}}" {{end}}
+    >
+      {{with discussionVenues .Post.Discussions}}
+      <nav class="discussion-venues" aria-label="Discuss elsewhere">
+        <span class="discussion-venues-label">Also discussed on:</span>
+        {{range .}}
+        <a class="discussion-venue-link" href="{{.URL}}" rel="nofollow noopener">{{.Label}}</a>
+        {{end}}
+      </nav>
+      {{end}}
+    </post-discussions>
   </section>
   {{end}}
 </article>

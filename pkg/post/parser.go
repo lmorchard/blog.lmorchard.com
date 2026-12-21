@@ -288,6 +288,8 @@ func parseSinglePost(data string, filePath string, baseurl string, extraAttrs ma
 		}
 	}
 
+	discussions := normalizeDiscussions(fm.Discussions, extraAttrs)
+
 	return &Post{
 		Title:            title,
 		Date:             postDate,
@@ -298,6 +300,7 @@ func parseSinglePost(data string, filePath string, baseurl string, extraAttrs ma
 		Summary:          summary,
 		Draft:            draft,
 		CommentsArchived: commentsArchived,
+		Discussions:      discussions,
 		Year:             year,
 		Month:            month,
 		Day:              day,
@@ -551,4 +554,35 @@ func extractThumbnail(doc *goquery.Document, postPath string, baseurl string) st
 	}
 
 	return src
+}
+
+var reVenueKey = regexp.MustCompile(`[^a-z0-9-]+`)
+
+func normalizeDiscussions(fmDiscussions map[string]string, extraAttrs map[string]interface{}) map[string]string {
+	out := make(map[string]string)
+	add := func(rawKey, rawVal string) {
+		k := strings.ToLower(strings.TrimSpace(rawKey))
+		k = reVenueKey.ReplaceAllString(k, "-")
+		k = strings.Trim(k, "-")
+		v := strings.TrimSpace(rawVal)
+		if k != "" && (strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "https://")) {
+			out[k] = v
+		}
+	}
+	for k, v := range fmDiscussions {
+		add(k, v)
+	}
+	if extraAttrs != nil {
+		if rawMap, ok := extraAttrs["discussions"].(map[string]interface{}); ok {
+			for k, v := range rawMap {
+				if s, ok := v.(string); ok {
+					add(k, s)
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

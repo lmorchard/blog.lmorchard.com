@@ -7,6 +7,7 @@ const LAZY_LOAD_COMPONENT_SELECTORS = [
   "youtube-embed",
   "mermaid-diagram",
   "stl-viewer",
+  "post-discussions",
 ];
 
 export async function init() {
