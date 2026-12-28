@@ -8,6 +8,7 @@
     <div class="tag-cloud">
       {{range .ArchiveData.TopTags}}
       <a href="{{$.Site.BaseURL}}/tag/{{.Name}}/" class="tag-pill">
+        {{icon $.Site.BaseURL "tag"}}
         <span class="name">{{.Name}}</span>
         <span class="count">({{.Count}})</span>
       </a>

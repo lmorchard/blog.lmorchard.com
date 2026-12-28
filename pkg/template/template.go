@@ -184,11 +184,38 @@ func discussionVenues(m map[string]string) []DiscussionVenue {
 	return venues
 }
 
+// IconSpritePath is where content/public/img/icons.svg is served from, relative
+// to the site root. Templates build <use> references from it; the icon test
+// checks that every referenced symbol exists in the sprite.
+const IconSpritePath = "img/icons.svg"
+
+// IconNames lists the symbols defined in content/public/img/icons.svg. Adding a
+// symbol means adding its name here.
+var IconNames = []string{
+	"archive",
+	"rss",
+	"file-text",
+	"info",
+	"arrow-left",
+	"arrow-right",
+	"tag",
+}
+
+// Icon renders an inline reference to a symbol in the icon sprite. The symbol is
+// drawn with strokes, so it takes the surrounding text color and size.
+func Icon(baseURL, name string) template.HTML {
+	return template.HTML(fmt.Sprintf(
+		`<svg class="icon" aria-hidden="true" focusable="false"><use href="%s/%s#i-%s"></use></svg>`,
+		strings.TrimRight(baseURL, "/"), IconSpritePath, name,
+	))
+}
+
 func funcMap() template.FuncMap {
 	return template.FuncMap{
 		"safeHTML": func(s string) template.HTML {
 			return template.HTML(s)
 		},
+		"icon": Icon,
 		"safeURL": func(s string) template.URL {
 			return template.URL(s)
 		},
