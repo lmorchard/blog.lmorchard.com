@@ -89,8 +89,12 @@
 
     <footer class="page-container">
       <div class="left">
-        © 2002 - 2026 Les Orchard<br />
+        © 2002 - 2026 <span class="p-author h-card" data-pagefind-ignore>{{.Site.Author.FullName}}</span><br />
         &lt;<a href="mailto:{{.Site.Author.Email}}">{{.Site.Author.Email}}</a>&gt;
+        <br />
+        <span class="build-stamp" data-pagefind-ignore>
+          <build-timestamp src="{{.Site.BaseURL}}/build-info.json"></build-timestamp>
+        </span>
       </div>
       <img id="growup" src="{{.Site.BaseURL}}/uploads/growup.jpg" alt="Grow up" />
       <nav class="right">

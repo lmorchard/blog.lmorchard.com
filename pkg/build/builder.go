@@ -163,6 +163,11 @@ func (b *Builder) Build() (*BuildStats, error) {
 	// 11. Copy Public Assets and Uploads
 	b.copyStaticAssets()
 
+	// 12. Build info, used by the <build-timestamp> footer component
+	if err := writeBuildInfo(b.cfg.BuildPath, time.Now()); err != nil {
+		return nil, err
+	}
+
 	duration := time.Since(startTime)
 	return &BuildStats{
 		PostsBuilt: len(posts),

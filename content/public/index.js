@@ -1,4 +1,4 @@
-import "./js/components/index.js?v=2";
+import "./js/components/index.js?v=3";
 // import "./js/disqus-lazy-loader.js";
 // import "./js/media-lazy-loader.js";
 import "./js/remark42-loader.js";

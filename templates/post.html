@@ -9,9 +9,9 @@
 {{end}}
 
 {{define "content"}}
-<article data-pagefind-body class="content content-grid post post-type-{{.Post.Type}}{{range .Post.Tags}} tag-{{.}}{{end}}">
+<article data-pagefind-body class="content content-grid post h-entry post-type-{{.Post.Type}}{{range .Post.Tags}} tag-{{.}}{{end}}">
   <header>
-    <time title="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}" pubdate="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}">
+    <time class="dt-published" datetime="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}" title="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}" pubdate="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}">
       <span class="prevpost">
         {{if .Post.PrevPostPath}}
         <a title="{{.Post.PrevPostTitle}}" href="{{$.Site.BaseURL}}/{{.Post.PrevPostPath}}/">&nbsp;<span class="fa fa-long-arrow-left"></span>&nbsp;</a>
@@ -22,7 +22,7 @@
         &#8226;
         <a href="{{.Site.BaseURL}}/{{.Post.Year}}/{{.Post.Month}}/">{{formatDate .Post.Date "January"}}</a>
         &#8226;
-        <span>{{.Post.Day}}</span>
+        <a class="u-url" href="{{.Site.AbsoluteBaseURL}}/{{.Post.Path}}/">{{.Post.Day}}</a>
       </span>
       <span class="nextpost">
         {{if .Post.NextPostPath}}
@@ -31,9 +31,9 @@
       </span>
     </time>
     {{if .Post.Title}}
-    <h1 class="title" data-pagefind-meta="title">{{.Post.Title}}</h1>
+    <h1 class="title p-name" data-pagefind-meta="title">{{.Post.Title}}</h1>
     {{else}}
-    <h1 class="title" data-pagefind-meta="title">{{.Page.Title}}</h1>
+    <h1 class="title p-name" data-pagefind-meta="title">{{.Page.Title}}</h1>
     {{end}}
     {{if .Post.Tags}}
     <ul class="tags">
@@ -45,11 +45,13 @@
   </header>
 
   {{if eq .Post.Type "miscellanea"}}
-  <div class="miscellanea">
+  <div class="miscellanea e-content">
     {{safeHTML .Post.HTML}}
   </div>
   {{else}}
+  <div class="e-content">
     {{safeHTML .Post.HTML}}
+  </div>
   {{end}}
 
   {{if and (not .Post.CommentsArchived) (not .Post.Draft)}}
