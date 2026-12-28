@@ -6,8 +6,28 @@ import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import { Markdown } from 'tiptap-markdown';
 import yaml from 'js-yaml';
+import { normalizeAttributeAmpersands } from './html-normalize.js';
 
 // --- Custom TipTap Extensions for Blog Conventional Patterns ---
+
+// Display-only URL resolution for bundle assets. A raw <img src="x.jpg"> or
+// <stl-viewer src="x.stl"> in a post bundle points at a file next to index.md,
+// which resolves against the editor page (404) until the post is published.
+// Map relative paths to the dev asset endpoint for display; never touch the
+// stored attribute.
+function resolveDisplaySrc(rawSrc) {
+  if (!rawSrc) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(rawSrc) || rawSrc.startsWith('//') || rawSrc.startsWith('/') || rawSrc.startsWith('#')) {
+    return rawSrc;
+  }
+  const filename = rawSrc.replace(/^\.\//, '');
+  const editorEl = document.querySelector('blog-editor');
+  const postPath = editorEl?.selectedPath || '';
+  if (postPath) {
+    return `/__api/asset?path=${encodeURIComponent(postPath)}&name=${encodeURIComponent(filename)}`;
+  }
+  return rawSrc;
+}
 
 // 1. Fold Block (<!--more-->)
 export const FoldBlock = Node.create({
@@ -305,20 +325,6 @@ export const ImageFigureBlock = Node.create({
       const img = document.createElement('img');
       img.alt = node.attrs.alt || '';
 
-      const resolveDisplaySrc = rawSrc => {
-        if (!rawSrc) return '';
-        if (rawSrc.startsWith('http://') || rawSrc.startsWith('https://') || rawSrc.startsWith('data:')) {
-          return rawSrc;
-        }
-        const filename = rawSrc.replace(/^\.\//, '');
-        const editorEl = document.querySelector('blog-editor');
-        const postPath = editorEl?.selectedPath || '';
-        if (postPath) {
-          return `/__api/asset?path=${encodeURIComponent(postPath)}&name=${encodeURIComponent(filename)}`;
-        }
-        return rawSrc;
-      };
-
       img.src = resolveDisplaySrc(node.attrs.src);
 
       // Figcaption (inline editable)
@@ -486,7 +492,7 @@ export const RawHtmlBlock = Node.create({
       {
         tag: 'nav, iframe, script, style, video, audio, details, aside, section, article, header, footer',
         priority: 40,
-        getAttrs: el => ({ html: el.outerHTML }),
+        getAttrs: el => ({ html: normalizeAttributeAmpersands(el.outerHTML) }),
       },
       {
         tag: 'figure',
@@ -498,7 +504,7 @@ export const RawHtmlBlock = Node.create({
             c.tagName.includes('-') || ['IFRAME', 'VIDEO', 'AUDIO', 'SCRIPT', 'STYLE'].includes(c.tagName.toUpperCase())
           );
           if (!hasCustomOrEmbed && el.querySelector('img')) return false;
-          return { html: el.outerHTML };
+          return { html: normalizeAttributeAmpersands(el.outerHTML) };
         },
       },
       {
@@ -509,7 +515,7 @@ export const RawHtmlBlock = Node.create({
           if (el.getAttribute('data-block-type') === 'fold') return false;
           if (el.hasAttribute('data-raw-html')) return false;
           if (el.className || el.getAttribute('style') || el.id) {
-            return { html: el.outerHTML };
+            return { html: normalizeAttributeAmpersands(el.outerHTML) };
           }
           return false;
         },
@@ -517,7 +523,7 @@ export const RawHtmlBlock = Node.create({
       {
         tag: 'stl-viewer, image-gallery, youtube-embed, rotating-tagline, vector-avatar, mermaid-diagram',
         priority: 40,
-        getAttrs: el => ({ html: el.outerHTML }),
+        getAttrs: el => ({ html: normalizeAttributeAmpersands(el.outerHTML) }),
       },
     ];
   },
@@ -540,6 +546,16 @@ export const RawHtmlBlock = Node.create({
         el.innerHTML = htmlContent;
         if (htmlContent.includes('class="wide"') || htmlContent.includes("class='wide'")) {
           el.classList.add('wide');
+        }
+
+        // Resolve bundle-relative media so drafts render before publishing
+        // (#64). Display only: node.attrs.html keeps the relative paths.
+        for (const media of el.querySelectorAll('img, video, audio, source, iframe, embed, stl-viewer')) {
+          for (const attr of ['src', 'poster']) {
+            if (media.hasAttribute(attr)) {
+              media.setAttribute(attr, resolveDisplaySrc(media.getAttribute(attr)));
+            }
+          }
         }
 
         // Lazy-load or initialize any known first-party web components inside
@@ -691,7 +707,7 @@ export const RawHtmlBlock = Node.create({
                 continue;
               }
               const div = body.ownerDocument.createElement('div');
-              div.setAttribute('data-raw-html', encodeURIComponent(el.outerHTML));
+              div.setAttribute('data-raw-html', encodeURIComponent(normalizeAttributeAmpersands(el.outerHTML)));
               el.parentNode.replaceChild(div, el);
             }
           },
