@@ -631,17 +631,20 @@ func runSearchTest(args []string) {
 
 func runWebmentions(args []string) {
 	if len(args) < 1 {
-		fmt.Println("Usage: easy-blog-oven webmentions <seed|send|prune> [options]")
+		fmt.Println("Usage: easy-blog-oven webmentions <seed|send|prune|unseed> [options]")
 		fmt.Println()
-		fmt.Println("  seed   Record all current pairs without sending (run once, before enabling send)")
+		fmt.Println("  seed   Record current pairs without sending (run once, before enabling send)")
 		fmt.Println("  send   Notify new pairs, appending an 'ok' row per success")
 		fmt.Println("  prune  Drop ledger rows for sources no longer in the walk set (run with an archive move)")
+		fmt.Println("  unseed Drop seed rows for posts published on/after -since, so send notifies them")
 		fmt.Println()
 		fmt.Println("Options:")
-		fmt.Println("  -posts      Path to posts directory (default content/posts)")
-		fmt.Println("  -baseurl    Canonical site base URL (default https://blog.lmorchard.com)")
-		fmt.Println("  -ledger     Path to the ledger file (default webmentions/sent.jsonl)")
-		fmt.Println("  -dry-run    Report actions without sending or writing")
+		fmt.Println("  -posts        Path to posts directory (default content/posts)")
+		fmt.Println("  -baseurl      Canonical site base URL (default https://blog.lmorchard.com)")
+		fmt.Println("  -ledger       Path to the ledger file (default webmentions/sent.jsonl)")
+		fmt.Println("  -dry-run      Report actions without sending or writing")
+		fmt.Println("  -recent-days  seed only: leave posts this new unseeded for send (default 14, 0 seeds all)")
+		fmt.Println("  -since        unseed only: release seed rows for posts published on/after YYYY-MM-DD")
 		os.Exit(1)
 	}
 
@@ -651,6 +654,8 @@ func runWebmentions(args []string) {
 	baseURL := fs.String("baseurl", "https://blog.lmorchard.com", "Canonical site base URL")
 	ledgerPath := fs.String("ledger", "webmentions/sent.jsonl", "Path to the webmention ledger")
 	dryRun := fs.Bool("dry-run", false, "Report actions without sending or writing")
+	recentDays := fs.Int("recent-days", 14, "seed: leave posts this new unseeded (0 seeds all)")
+	sinceArg := fs.String("since", "", "unseed: release seed rows on/after YYYY-MM-DD")
 	fs.Parse(args[1:])
 
 	opts := webmention.Options{
@@ -659,6 +664,11 @@ func runWebmentions(args []string) {
 		LedgerPath: *ledgerPath,
 		DryRun:     *dryRun,
 		Logf:       func(format string, a ...any) { fmt.Printf(format+"\n", a...) },
+	}
+	if *recentDays > 0 {
+		// Posts published this recently are not the old catalogue: leave them
+		// unseeded so the next send notifies their links (#86).
+		opts.SeedCutoff = time.Now().UTC().AddDate(0, 0, -*recentDays)
 	}
 
 	ctx := context.Background()
@@ -670,10 +680,15 @@ func runWebmentions(args []string) {
 			fmt.Fprintf(os.Stderr, "seed failed: %v\n", err)
 			os.Exit(1)
 		}
-		if res.Added == 0 {
-			fmt.Printf("Ledger already covers all %d current pair(s); nothing to seed.\n", res.Pairs)
-		} else {
+		if res.Added > 0 {
 			fmt.Printf("Seeded %d new pair(s) across %d posts.\n", res.Added, res.Posts)
+		}
+		if res.Recent > 0 {
+			fmt.Printf("Left %d pair(s) from posts published since %s for send to notify.\n",
+				res.Recent, opts.SeedCutoff.Format("2006-01-02"))
+		}
+		if res.Added == 0 && res.Recent == 0 {
+			fmt.Printf("Ledger already covers all %d current pair(s); nothing to seed.\n", res.Pairs)
 		}
 
 	case "send":
@@ -709,6 +724,30 @@ func runWebmentions(args []string) {
 			fmt.Println("Ledger is already scoped to the current walk set; nothing to prune.")
 		} else {
 			fmt.Printf("Pruned %d stale row(s).\n", res.Removed)
+		}
+
+	case "unseed":
+		if *sinceArg == "" {
+			fmt.Fprintln(os.Stderr, "unseed needs -since YYYY-MM-DD")
+			os.Exit(1)
+		}
+		since, err := time.Parse("2006-01-02", *sinceArg)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "invalid -since %q: want YYYY-MM-DD\n", *sinceArg)
+			os.Exit(1)
+		}
+		res, err := webmention.Unseed(opts, since)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "unseed failed: %v\n", err)
+			os.Exit(1)
+		}
+		if res.Removed == 0 {
+			fmt.Printf("No seed rows for posts published since %s.\n", res.Since)
+		} else if *dryRun {
+			fmt.Printf("Dry run: %d seed row(s) since %s would be released for send.\n",
+				res.Removed, res.Since)
+		} else {
+			fmt.Printf("Released %d seed row(s) since %s for send.\n", res.Removed, res.Since)
 		}
 
 	default:

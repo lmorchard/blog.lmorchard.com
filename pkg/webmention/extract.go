@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"blog-ssg/pkg/post"
 	"github.com/PuerkitoBio/goquery"
@@ -141,6 +143,46 @@ func ExtractPairs(postsDir, baseURL string) (*ExtractResult, error) {
 // directory, so the canonical form carries a trailing slash.
 func canonicalSource(baseURL, postPath string) string {
 	return strings.TrimRight(baseURL, "/") + "/" + strings.Trim(postPath, "/") + "/"
+}
+
+// sourceDate reads the publication date out of a canonical source URL, whose
+// path always starts /YYYY/MM/DD/ (see canonicalSource). The date comes from
+// the URL rather than frontmatter so that a pair recorded months ago can be
+// dated without re-parsing the post.
+//
+// The second result is false when the URL does not carry a date. Callers treat
+// an unreadable date as old, because the expensive mistake is seeding a young
+// post, never seeding a stale one.
+func sourceDate(source string) (time.Time, bool) {
+	u, err := url.Parse(source)
+	if err != nil {
+		return time.Time{}, false
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) < 3 {
+		return time.Time{}, false
+	}
+	return dateFromParts(parts[0], parts[1], parts[2])
+}
+
+// dateFromParts parses three path segments as a UTC date.
+func dateFromParts(year, month, day string) (time.Time, bool) {
+	y, err := strconv.Atoi(year)
+	if err != nil {
+		return time.Time{}, false
+	}
+	m, err := strconv.Atoi(month)
+	if err != nil {
+		return time.Time{}, false
+	}
+	d, err := strconv.Atoi(day)
+	if err != nil {
+		return time.Time{}, false
+	}
+	if y < 1970 || m < 1 || m > 12 || d < 1 || d > 31 {
+		return time.Time{}, false
+	}
+	return time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC), true
 }
 
 // externalLinks extracts every http(s) link from rendered post HTML that
