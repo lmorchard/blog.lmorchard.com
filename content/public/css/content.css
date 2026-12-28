@@ -193,9 +193,9 @@ a.emAnchor {
   transition: all 0.15s ease;
 }
 
-.tag-pill::before {
-  content: "";
-  font-family: FontAwesome;
+/* The tag glyph is an <svg class="icon"> in templates/archives.html now, so it
+   scales with the pill's font size and takes its color from currentColor. */
+.tag-pill .icon {
   font-size: 0.85em;
   opacity: 0.7;
 }
@@ -206,7 +206,7 @@ a.emAnchor {
   color: var(--theme-link-color);
 }
 
-.tag-pill:hover::before {
+.tag-pill:hover .icon {
   opacity: 1;
 }
 

@@ -1,0 +1,20 @@
+/* Inline SVG icons, replacing the Font Awesome 4.3 web font.
+
+   Markup is <svg class="icon"><use href="…/img/icons.svg#i-name"></use></svg>.
+   The symbols live in content/public/img/icons.svg and are drawn with strokes on
+   a 24x24 grid, so an icon takes its color from `currentColor` and its size from
+   the surrounding font size. Nothing here needs a webfont request, and there is
+   no invisible-text window while a font loads. */
+
+.icon {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

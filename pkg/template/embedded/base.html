@@ -64,17 +64,17 @@
         </div>
         <ul>
           <li>
-            <a href="http://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
+            <a href="http://lmorchard.com/">{{icon $.Site.BaseURL "info"}} about me</a>
           </li>
           <li>
-            <a href="{{.Site.BaseURL}}/archives.html"><span class="fa fa-archive"></span> archives</a>
+            <a href="{{.Site.BaseURL}}/archives.html">{{icon $.Site.BaseURL "archive"}} archives</a>
           </li>
           <li>
-            <a href="{{if .Page.FeedURL}}{{.Page.FeedURL}}{{else}}{{.Site.BaseURL}}/index.rss{{end}}" title="Feed"><span class="fa fa-rss"></span> feed</a>
+            <a href="{{if .Page.FeedURL}}{{.Page.FeedURL}}{{else}}{{.Site.BaseURL}}/index.rss{{end}}" title="Feed">{{icon $.Site.BaseURL "rss"}} feed</a>
           </li>
           {{range .Site.NavPages}}
           <li>
-            <a href="{{$.Site.BaseURL}}/{{.Path}}/"><span class="fa fa-file-text-o"></span> {{.Title}}</a>
+            <a href="{{$.Site.BaseURL}}/{{.Path}}/">{{icon $.Site.BaseURL "file-text"}} {{.Title}}</a>
           </li>
           {{end}}
         </ul>
@@ -100,17 +100,17 @@
       <nav class="right">
         <ul>
           <li>
-            <a href="http://lmorchard.com/"><span class="fa fa-info-circle"></span> about me</a>
+            <a href="http://lmorchard.com/">{{icon $.Site.BaseURL "info"}} about me</a>
           </li>
           <li>
-            <a href="{{.Site.BaseURL}}/archives.html"><span class="fa fa-archive"></span> archives</a>
+            <a href="{{.Site.BaseURL}}/archives.html">{{icon $.Site.BaseURL "archive"}} archives</a>
           </li>
           <li>
-            <a href="{{if .Page.FeedURL}}{{.Page.FeedURL}}{{else}}{{.Site.BaseURL}}/index.rss{{end}}" title="Feed"><span class="fa fa-rss"></span> feed</a>
+            <a href="{{if .Page.FeedURL}}{{.Page.FeedURL}}{{else}}{{.Site.BaseURL}}/index.rss{{end}}" title="Feed">{{icon $.Site.BaseURL "rss"}} feed</a>
           </li>
           {{range .Site.NavPages}}
           <li>
-            <a href="{{$.Site.BaseURL}}/{{.Path}}/"><span class="fa fa-file-text-o"></span> {{.Title}}</a>
+            <a href="{{$.Site.BaseURL}}/{{.Path}}/">{{icon $.Site.BaseURL "file-text"}} {{.Title}}</a>
           </li>
           {{end}}
         </ul>

@@ -14,7 +14,7 @@
     <time class="dt-published" datetime="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}" title="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}" pubdate="{{formatDate .Post.Date "2006-01-02T15:04:05Z07:00"}}">
       <span class="prevpost">
         {{if .Post.PrevPostPath}}
-        <a title="{{.Post.PrevPostTitle}}" href="{{$.Site.BaseURL}}/{{.Post.PrevPostPath}}/">&nbsp;<span class="fa fa-long-arrow-left"></span>&nbsp;</a>
+        <a title="{{.Post.PrevPostTitle}}" href="{{$.Site.BaseURL}}/{{.Post.PrevPostPath}}/">&nbsp;{{icon $.Site.BaseURL "arrow-left"}}&nbsp;</a>
         {{end}}
       </span>
       <span class="postdate">
@@ -26,7 +26,7 @@
       </span>
       <span class="nextpost">
         {{if .Post.NextPostPath}}
-        <a title="{{.Post.NextPostTitle}}" href="{{$.Site.BaseURL}}/{{.Post.NextPostPath}}/">&nbsp;<span class="fa fa-long-arrow-right"></span>&nbsp;</a>
+        <a title="{{.Post.NextPostTitle}}" href="{{$.Site.BaseURL}}/{{.Post.NextPostPath}}/">&nbsp;{{icon $.Site.BaseURL "arrow-right"}}&nbsp;</a>
         {{end}}
       </span>
     </time>
@@ -82,13 +82,13 @@
   {{if .Post.PrevPostPath}}
   <span class="prev-post">
     <span><a href="{{.Site.BaseURL}}/{{.Post.PrevPostPath}}/">{{.Post.PrevPostTitle}}</a></span>
-    <span><span class="fa fa-long-arrow-left"></span>&nbsp;Previous</span>
+    <span>{{icon $.Site.BaseURL "arrow-left"}}&nbsp;Previous</span>
   </span>
   {{end}}
   {{if .Post.NextPostPath}}
   <span class="next-post">
     <span><a href="{{.Site.BaseURL}}/{{.Post.NextPostPath}}/">{{.Post.NextPostTitle}}</a></span>
-    <span>Next&nbsp;<span class="fa fa-long-arrow-right"></span></span>
+    <span>Next&nbsp;{{icon $.Site.BaseURL "arrow-right"}}</span>
   </span>
   {{end}}
 </section>

@@ -86,10 +86,10 @@
 /* inline-flex, not inline. The template renders the <li> elements adjacently
    with no whitespace between them, and inline boxes only break at whitespace —
    so as plain inline there is NO break opportunity between tags. The only one
-   was inside each li, between its FontAwesome ::before icon and its label,
-   which is why tags used to split icon-from-label; and once li.tag got
-   white-space: nowrap (correctly, to stop that) the list could not wrap at all
-   and overflowed the column instead.
+   used to be inside each li, between its icon glyph and its label, which is why
+   tags used to split icon-from-label; and once li.tag got white-space: nowrap
+   (correctly, to stop that) the list could not wrap at all and overflowed the
+   column instead. The icon is a CSS "#" now (see li.tag a::before), not markup.
 
    inline-flex + flex-wrap gives real break opportunities between items without
    depending on whitespace. Same approach article>header>ul.tags already uses. */
