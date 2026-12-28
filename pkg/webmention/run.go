@@ -21,6 +21,16 @@ type Options struct {
 
 	// Logf receives progress lines. Nil means discard.
 	Logf func(format string, args ...any)
+
+	// SeedCutoff is the oldest post date seed may claim as historic. Posts
+	// published on or after it are left unrecorded, so the next send notifies
+	// them. Zero disables the cutoff and seeds the whole walk set, which is the
+	// pre-#86 behaviour and only correct when no sender is enabled yet.
+	//
+	// The seed exists to protect the old catalogue from a first-run flood. A
+	// post published the same week as the seed is not old catalogue: its links
+	// are new to the world, and a terminal seed row would suppress them forever.
+	SeedCutoff time.Time
 }
 
 func (o Options) logf(format string, args ...any) {
@@ -31,9 +41,12 @@ func (o Options) logf(format string, args ...any) {
 
 // SeedResult summarizes a seed run.
 type SeedResult struct {
-	Posts   int
-	Pairs   int
-	Added   int
+	Posts int
+	Pairs int
+	Added int
+	// Recent counts pairs deliberately left unrecorded because their post was
+	// published on or after SeedCutoff.
+	Recent  int
 	Changed bool
 }
 
@@ -59,6 +72,10 @@ func Seed(opts Options) (*SeedResult, error) {
 
 	res := &SeedResult{Posts: extracted.PostCount, Pairs: len(extracted.Pairs)}
 	for _, p := range extracted.Pairs {
+		if isRecent(p, opts.SeedCutoff) {
+			res.Recent++
+			continue
+		}
 		if ledger.Append(Entry{Source: p.Source, Target: p.Target, Status: StatusSeed}) {
 			res.Added++
 		}
@@ -71,8 +88,67 @@ func Seed(opts Options) (*SeedResult, error) {
 		res.Changed = true
 	}
 
-	opts.logf("seed: %d posts, %d pairs, %d newly recorded (drafts skipped: %d)",
-		extracted.PostCount, len(extracted.Pairs), res.Added, extracted.SkippedDrafts)
+	opts.logf("seed: %d posts, %d pairs, %d newly recorded, %d left for send as recent (drafts skipped: %d)",
+		extracted.PostCount, len(extracted.Pairs), res.Added, res.Recent, extracted.SkippedDrafts)
+	return res, nil
+}
+
+// isRecent reports whether a pair belongs to a post published on or after the
+// cutoff. A zero cutoff, or a source URL without a readable date, is treated as
+// old: seeding a stale post costs nothing, while seeding a young one loses its
+// notification permanently.
+func isRecent(p Pair, cutoff time.Time) bool {
+	if cutoff.IsZero() {
+		return false
+	}
+	when, ok := sourceDate(p.Source)
+	if !ok {
+		return false
+	}
+	return !when.Before(cutoff)
+}
+
+// UnseedResult summarizes an unseed run.
+type UnseedResult struct {
+	Since   string
+	Removed int
+	Changed bool
+}
+
+// Unseed drops seed rows for posts published on or after since, so the next
+// send notifies those pairs. It is the repair for a ledger seeded before
+// SeedCutoff existed: those rows are terminal by design, so correcting them
+// means removing them, not re-labelling them.
+//
+// Only StatusSeed rows are touched. An ok row means the target was really
+// notified, and a noendpoint row is a deliberate verdict — re-sending either
+// would be a real duplicate webmention.
+func Unseed(opts Options, since time.Time) (*UnseedResult, error) {
+	ledger, err := NewLedger(opts.LedgerPath)
+	if err != nil {
+		return nil, err
+	}
+
+	res := &UnseedResult{Since: since.UTC().Format("2006-01-02")}
+	res.Removed = ledger.RemoveWhere(func(e Entry) bool {
+		if e.Status != StatusSeed {
+			return false
+		}
+		when, ok := sourceDate(e.Source)
+		if !ok {
+			return false
+		}
+		return !when.Before(since)
+	})
+
+	if res.Removed > 0 && !opts.DryRun {
+		if err := ledger.Save(); err != nil {
+			return nil, err
+		}
+		res.Changed = true
+	}
+
+	opts.logf("unseed: since %s, %d seed row(s) released for send", res.Since, res.Removed)
 	return res, nil
 }
 

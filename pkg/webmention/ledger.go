@@ -155,6 +155,25 @@ func (l *Ledger) Prune(sources map[string]struct{}) int {
 	return removed
 }
 
+// RemoveWhere deletes every entry for which drop reports true and returns the
+// number removed. The predicate keeps the ledger free of policy: callers decide
+// what a removable row is.
+func (l *Ledger) RemoveWhere(drop func(Entry) bool) int {
+	removed := 0
+	kept := make([]string, 0, len(l.order))
+	for _, k := range l.order {
+		e := l.entries[k]
+		if drop(e) {
+			delete(l.entries, k)
+			removed++
+			continue
+		}
+		kept = append(kept, k)
+	}
+	l.order = kept
+	return removed
+}
+
 // Save writes the ledger back to disk as JSONL, sorted for stable diffs.
 func (l *Ledger) Save() error {
 	if err := os.MkdirAll(filepath.Dir(l.path), 0755); err != nil {
