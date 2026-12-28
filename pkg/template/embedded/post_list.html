@@ -1,5 +1,5 @@
 {{define "postList"}}
-<section class="post-list">
+<section class="post-list h-feed">
   <ul class="posts">
     {{range $index, $post := .Posts}}
       {{if shouldShowDateHeader $.Posts $index}}
@@ -8,24 +8,24 @@
       </li>
       {{end}}
 
-      <li class="content-grid post post-type-{{$post.Type}}{{if $post.Thumbnail}} has-thumb{{end}}{{range $post.Tags}} tag-{{.}}{{end}}">
+      <li class="content-grid post h-entry post-type-{{$post.Type}}{{if $post.Thumbnail}} has-thumb{{end}}{{range $post.Tags}} tag-{{.}}{{end}}">
         {{if eq $post.Type "aside"}}
           {{if $post.Title}}
-          <h2 class="title">
+          <h2 class="title p-name">
             <a href="{{$.Site.BaseURL}}/{{$post.Path}}/">{{$post.Title}}</a>
           </h2>
           {{end}}
-          <div class="content">
+          <div class="content e-content">
             {{safeHTML $post.HTML}}
           </div>
         {{else if eq $post.Type "miscellanea"}}
-          <div class="content miscellanea">
+          <div class="content miscellanea e-content">
             {{safeHTML $post.HTML}}
           </div>
         {{else}}
           {{/* standard entry */}}
           {{if $post.Title}}
-          <h2 class="title">
+          <h2 class="title p-name">
             <a href="{{$.Site.BaseURL}}/{{$post.Path}}/">{{$post.Title}}</a>
           </h2>
           {{end}}
@@ -34,15 +34,15 @@
             <img src="{{$post.Thumbnail}}" alt="Thumbnail" />
           </div>
           {{end}}
-          <p class="summary">
+          <p class="summary p-summary">
             {{if $post.Summary}}{{safeHTML $post.Summary}}{{else}}{{wordCount $post.Body}} words{{end}}
             <span class="word-count">[&nbsp;...&nbsp;<a class="link" href="{{$.Site.BaseURL}}/{{$post.Path}}/">{{wordCount $post.Body}}&nbsp;words</a>&nbsp;...&nbsp;]</span>
           </p>
         {{end}}
 
         <div class="meta">
-          <a class="permalink" href="{{$.Site.BaseURL}}/{{$post.Path}}/">#</a>
-          <a class="time" href="{{$.Site.BaseURL}}/{{$post.Path}}/">{{formatDate $post.Date "3:04 pm"}}</a>
+          <a class="permalink u-url" href="{{$.Site.BaseURL}}/{{$post.Path}}/">#</a>
+          <time class="dt-published" datetime="{{formatDate $post.Date "2006-01-02T15:04:05Z07:00"}}"><a class="time" href="{{$.Site.BaseURL}}/{{$post.Path}}/">{{formatDate $post.Date "3:04 pm"}}</a></time>
           {{if $post.Tags}}
           <ul class="tags">
             {{range $post.Tags}}
