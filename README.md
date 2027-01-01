@@ -25,6 +25,25 @@ make test
 
 The dev server runs on **http://localhost:9980** with live reload. Saving changes in `content/` or `templates/` triggers an immediate in-memory rebuild and reloads the browser over Server-Sent Events (SSE).
 
+### Watching one draft instead of the archive
+
+By default the watcher registers every directory under `content/posts`, which is 274 directories for a 24-year archive. To work on one draft, scope the watch instead:
+
+```bash
+./blog-ssg serve -w -watch-path content/posts/2026/2026-12-10-my-draft -watch-path templates
+```
+
+`-watch-path` is repeatable and replaces the default set (it does not add to it). Watching fewer directories costs less and cannot partially fail on a historical tree you are not editing.
+
+### What the watcher reports
+
+- `[watch] Registered N directories` — how many registrations succeeded.
+- `[watch] WARNING: could not watch <path>: <error>` — a directory that failed to register. The rest still works; a missing warning means registration succeeded.
+- `[watch] STOPPED: file watching ended (<reason>)` — the watch loop exited without a shutdown request, so rebuilds have stopped. Restart the server.
+- The server refuses to start watching if **no** directory registers, instead of serving a stale build.
+
+A save that changes only permissions, or an atomic rename-save that restores the old mtime, produces **no** rebuild by design: `chmod`-equivalent events are skipped. That is not a dead watcher — a dead watcher says `STOPPED`.
+
 ---
 
 ## Makefile Targets

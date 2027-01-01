@@ -191,6 +191,7 @@ func runWatch(args []string) {
 	absBaseURL := fs.String("abs-baseurl", "https://blog.lmorchard.com", "Site absolute base URL")
 	showDrafts := fs.Bool("drafts", true, "Include draft posts in watch mode")
 	debounce := fs.Duration("debounce", 2*time.Second, "Debounce delay before rebuilding on file changes")
+	watchPaths := addWatchPathFlag(fs)
 	_ = fs.Parse(args)
 
 	cfg := build.Config{
@@ -204,21 +205,33 @@ func runWatch(args []string) {
 		Site:          defaultSiteConfig(*baseURL, *absBaseURL),
 	}
 
-	startWatchLoop(cfg, *debounce, false, nil)
+	startWatchLoop(cfg, *debounce, false, nil, *watchPaths)
 }
 
-func startWatchLoop(cfg build.Config, debounce time.Duration, runSearch bool, hub *watch.LiveReloadHub) *watch.Watcher {
+// addWatchPathFlag registers the repeatable -watch-path flag, which scopes
+// watching to the given directories instead of the default set.
+func addWatchPathFlag(fs *flag.FlagSet) *[]string {
+	var paths []string
+	fs.Func("watch-path", "Watch this directory recursively instead of the default set (repeatable)", func(v string) error {
+		paths = append(paths, v)
+		return nil
+	})
+	return &paths
+}
+
+func startWatchLoop(cfg build.Config, debounce time.Duration, runSearch bool, hub *watch.LiveReloadHub, explicitWatchPaths []string) *watch.Watcher {
 	// 1. Initial build
 	buildSite(cfg, runSearch)
 
-	watchDirs := []string{
+	defaults := []string{
 		cfg.PostsPath,
 		cfg.PagesPath,
 		cfg.PublicPath,
 	}
 	if _, err := os.Stat(cfg.TemplatesPath); err == nil {
-		watchDirs = append(watchDirs, cfg.TemplatesPath)
+		defaults = append(defaults, cfg.TemplatesPath)
 	}
+	watchDirs := watch.ResolveRoots(explicitWatchPaths, defaults)
 
 	watcher, err := watch.NewWatcher(watchDirs, debounce, func(changed []string) {
 		fmt.Printf("\n[watch] File change detected (%d file(s)), rebuilding...\n", len(changed))
@@ -237,9 +250,27 @@ func startWatchLoop(cfg build.Config, debounce time.Duration, runSearch bool, hu
 		return nil
 	}
 
+	watcher.SetOnProblem(func(p watch.Problem) {
+		fmt.Fprintf(os.Stderr, "[watch] WARNING: could not watch %s: %v\n", p.Path, p.Err)
+	})
+	watcher.SetOnStop(func(reason string) {
+		fmt.Fprintf(os.Stderr, "[watch] STOPPED: file watching ended (%s); rebuilds will not happen until this server restarts\n", reason)
+	})
+
 	watcher.Start()
 	fmt.Printf("[watch] Watching for changes in %s (Ctrl+C to stop)\n", strings.Join(watchDirs, ", "))
+	fmt.Printf("[watch] Registered %d director%s\n", watcher.WatchCount(), plural(watcher.WatchCount()))
+	for _, p := range watcher.Problems() {
+		fmt.Fprintf(os.Stderr, "[watch] WARNING: could not watch %s: %v\n", p.Path, p.Err)
+	}
 	return watcher
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return "y"
+	}
+	return "ies"
 }
 
 func runServe(args []string) {
@@ -257,6 +288,7 @@ func runServe(args []string) {
 	doWatch := fs.Bool("watch", false, "Watch for changes and rebuild automatically")
 	fs.BoolVar(doWatch, "w", false, "Alias for -watch")
 	debounce := fs.Duration("debounce", 2*time.Second, "Debounce delay before rebuilding on file changes in watch mode")
+	watchPaths := addWatchPathFlag(fs)
 	_ = fs.Parse(args)
 
 	cfg := build.Config{
@@ -274,7 +306,7 @@ func runServe(args []string) {
 
 	if *doWatch {
 		hub := watch.NewLiveReloadHub()
-		w := startWatchLoop(cfg, *debounce, false, hub)
+		w := startWatchLoop(cfg, *debounce, false, hub, *watchPaths)
 		if w != nil {
 			defer w.Close()
 		}
